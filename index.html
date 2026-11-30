@@ -459,7 +459,7 @@
           <div><label for="fCsat">Nota de CSAT</label>
             <select id="fCsat"><option value="">Todas</option><option value="5">5</option><option value="4">4</option><option value="3">3</option><option value="2">2</option><option value="1">1</option><option value="low">Baixas (1 a 2)</option><option value="high">Altas (4 a 5)</option></select></div>
           <div><label for="fFcr">(FCR) Resolvido no primeiro contato?</label>
-            <select id="fFcr"><option value="">Todos</option><option value="sim">Sim</option><option value="nao">Não</option><option value="em_apuracao">Em apuração</option><option value="sem_classificacao">Sem classificação</option></select></div>
+            <select id="fFcr"><option value="">Todos</option><option value="sim">Sim</option><option value="nao">Não</option></select></div>
           <div><label for="fFav">Favoritas</label>
             <select id="fFav"><option value="">Todas</option><option value="1">Só as favoritas</option></select></div>
           <div class="msel" id="tfWrap"><label for="tfBtn">Tags (pode marcar várias)</label><button type="button" id="tfBtn" class="msbtn" aria-haspopup="true" aria-expanded="false">Todas</button><div class="mspanel hidden" id="fTagBox" role="group" aria-label="Tags"></div></div>
@@ -773,7 +773,7 @@ function filtered() {
     if (f.csat === 'low' && !(c.csat <= 2)) return false;
     if (f.csat === 'high' && !(c.csat >= 4)) return false;
     if (/^[1-5]$/.test(f.csat) && c.csat !== +f.csat) return false;
-    if (f.fcr && c.fcr !== f.fcr) return false;
+    if (f.fcr && fcrVal(c) !== f.fcr) return false;   // Sim/Não já inclui os parciais
     if (f.fav && !isFav(c.id)) return false;
     if (selTags.size && !tagsOf(c.id).some(t => selTags.has(t))) return false;
     return true;
