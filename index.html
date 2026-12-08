@@ -102,6 +102,8 @@
   .clab{position:absolute;font-size:11px;font-weight:600;color:var(--ink);left:50%;transform:translateX(-50%);white-space:nowrap}
   .cx{display:flex;margin-top:6px}
   .cx span{flex:1;min-width:0;text-align:center;font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .vcard.wide{grid-column:1/-1}
+  .vcard.wide .cx span{overflow:visible}
   .rc{display:flex;flex-direction:column;gap:6px}
   .rrow{display:grid;grid-template-columns:minmax(80px,38%) 1fr;gap:10px;align-items:center;min-height:26px;border-radius:6px;outline:none}
   .rrow:hover .rbar,.rrow:focus-visible .rbar{filter:brightness(.88)}
@@ -1146,12 +1148,12 @@ const temposN = rows => rows.reduce((s, t) => s + t.n, 0);
 const temposMedia = (rows, k) => { let s = 0, n = 0; rows.forEach(t => { s += t[k + 'S']; n += t[k + 'N']; }); return n ? s / n : null; };
 const temposStats = rows => ({ n: temposN(rows), tma: temposMedia(rows, 'tma'), tmr: temposMedia(rows, 'tmr'), tmpr: temposMedia(rows, 'tmpr') });
 function temposAgrupar(rows, chave) { const m = new Map(); rows.forEach(t => { const k = chave(t); (m.get(k) || m.set(k, []).get(k)).push(t); }); return m; }
-function temposSerie(rows, k, div, fmt) {
+function temposSerie(rows, k, div, fmt, gran = curGran) {
   if (!rows.length) return [];
-  const m = temposAgrupar(rows, t => +bucketStart(t.date, curGran)), keys = [...m.keys()].sort((a, b) => a - b), out = [];
-  for (let d = new Date(keys[0]); +d <= keys[keys.length - 1]; d = nextBucket(d, curGran)) {
+  const m = temposAgrupar(rows, t => +bucketStart(t.date, gran)), keys = [...m.keys()].sort((a, b) => a - b), out = [];
+  for (let d = new Date(keys[0]); +d <= keys[keys.length - 1]; d = nextBucket(d, gran)) {
     const g = m.get(+d) || [], x = temposMedia(g, k), v = x == null ? null : x / div, n = temposN(g);
-    out.push({ label: bucketLbl(d, curGran), value: v, n, tip: `${bucketTip(d, curGran)}: ${v == null ? 'sem dados' : fmt(v)} · ${n} conversa(s)` });
+    out.push({ label: bucketLbl(d, gran), value: v, n, tip: `${bucketTip(d, gran)}: ${v == null ? 'sem dados' : fmt(v)} · ${n} conversa(s)` });
   }
   return out;
 }
@@ -1173,7 +1175,13 @@ function renderDadosTempo() {
   const assunto = t => t.motivo || 'sem classificação';
   const serie = (titulo, sub, k, div, fmt, un, col) => seriesCard(`${titulo} por ${u}`, sub, temposSerie(T, k, div, fmt), { fmt, fmtTick: v => fmtN(v) + un, col });
   const rank = (titulo, sub, chave, k, div, fmt, col, o) => rankCard(titulo, sub, temposRanking(T, chave, k, div, fmt, o), { fmt, col, key: 'tempo-' + titulo });
+  /* TMR é sempre por dia, qualquer que seja o "Ver evolução por"; ocupa a linha inteira para caber todos os dias */
+  const dias = temposSerie(T, 'tmr', 60, fmtMin, 'day');
+  const tmrDia = vcard('TMR por dia', 'Tempo médio entre a mensagem do cliente e a resposta, sem esperas de 12h ou mais',
+    colChart(dias, { fmt: fmtMin, fmtTick: v => fmtN(v) + ' min' }), ['Dia', 'TMR', 'Conversas'], dias.map(i => [i.label, i.value == null ? '—' : fmtMin(i.value), i.n]))
+    .replace('class="vcard"', 'class="vcard wide"');
   const cards = [
+    tmrDia,
     serie('TMA', 'Tempo médio de atendimento, sem as pausas de 12h ou mais (estimativa)', 'tma', 3600, fmtHm, ' h', 'TMA'),
     serie('TMPR', 'Tempo médio de primeira resposta, sem as esperas longas', 'tmpr', 60, fmtMin, ' min', 'TMPR')
   ];
