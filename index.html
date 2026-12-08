@@ -1075,7 +1075,7 @@ function dadosList() {
 
 /* conversas por tras de cada numero da aba de dados (abre o painel da direita) */
 let DRILL = [];
-const drillAttr = g => g && g.length ? ` role="button" data-drill="${DRILL.push(g) - 1}"` : ' role="img"';
+const drillAttr = g => g && (g.length || g.tempos) ?` role="button" data-drill="${DRILL.push(g) - 1}"` : ' role="img"';
 /* colunas (série ao longo do tempo ou categorias ordenadas) */
 function colChart(items, o) {
   const vals = items.map(i => i.value).filter(v => v != null);
@@ -1172,7 +1172,7 @@ async function loadTempos() {
     if (r.data.length < 1000) break;
     from += 1000;
   }
-  TEMPOS = all.map(r => ({ date: new Date(r.dia + 'T12:00:00'), agent: r.atendente_nome, fila: r.fila || '', motivo: motivoPt(r.motivo) || '', n: r.conversas,
+  TEMPOS = all.map(r => ({ date: new Date(r.dia + 'T12:00:00'), dia: r.dia, norm: r.atendente_normalizado, filaRaw: r.fila || '', motivoRaw: r.motivo || '', agent: r.atendente_nome,fila: r.fila || '', motivo: motivoPt(r.motivo) || '', n: r.conversas,
     tmaS: +r.tma_soma, tmaN: r.tma_n, tmrS: +r.tmr_soma, tmrN: r.tmr_n, tmprS: +r.tmpr_soma, tmprN: r.tmpr_n }));
   render(); renderSemana();
 }
@@ -1187,14 +1187,14 @@ function temposSerie(rows, k, div, fmt, gran = curGran) {
   const m = temposAgrupar(rows, t => +bucketStart(t.date, gran)), keys = [...m.keys()].sort((a, b) => a - b), out = [];
   for (let d = new Date(keys[0]); +d <= keys[keys.length - 1]; d = nextBucket(d, gran)) {
     const g = m.get(+d) || [], x = temposMedia(g, k), v = x == null ? null : x / div, n = temposN(g);
-    out.push({ label: bucketLbl(d, gran), value: v, n, tip: `${bucketTip(d, gran)}: ${v == null ? 'sem dados' : fmt(v)} · ${n} conversa(s)` });
+    out.push({ label: bucketLbl(d, gran), value: v, n, g: n ? { tempos: g, ordem: k } : null, tip:`${bucketTip(d, gran)}: ${v == null ? 'sem dados' : fmt(v)} · ${n} conversa(s)` });
   }
   return out;
 }
 function temposRanking(rows, chave, k, div, fmt, o) {
-  return [...temposAgrupar(rows, chave).entries()].map(([nome, g]) => { const x = temposMedia(g, k); return { nome, v: x == null ? null : x / div, n: temposN(g) }; })
+  return [...temposAgrupar(rows, chave).entries()].map(([nome, g]) => { const x = temposMedia(g, k); return { nome, v: x == null ? null : x / div, n: temposN(g), g: { tempos: g, ordem: k } }; })
     .filter(x => x.v != null).sort((a, b) => o.asc ? a.v - b.v : b.v - a.v)
-    .map(x => ({ label: (o.short ? shortName(x.nome) : x.nome) + (x.n < 3 ? ' · poucos dados' : ''), value: x.v, n: x.n, tip: `${x.nome}: ${fmt(x.v)} · ${x.n} conversa(s)` }));
+    .map(x => ({ label: (o.short ? shortName(x.nome) : x.nome) + (x.n < 3 ? ' · poucos dados' : ''), value: x.v, n: x.n, g: x.g, tip: `${x.nome}: ${fmt(x.v)} · ${x.n} conversa(s)` }));
 }
 function renderDadosTempo() {
   const [a, b] = periodRange('dPeriod', 'dFrom', 'dTo'), ag = $('dAgent').value;
@@ -1203,8 +1203,8 @@ function renderDadosTempo() {
   DRILL = [];
   const st = temposStats(T), seg = v => v == null ? '—' : fmtSec(Math.round(v));
   $('dCount').textContent = `${st.n.toLocaleString('pt-BR')} conversa(s) no período, com e sem CSAT (desde 01/10)`;
-  $('dTiles').innerHTML = [['Conversas (com e sem CSAT)', st.n.toLocaleString('pt-BR')], ['TMA', seg(st.tma)], ['TMPR', seg(st.tmpr)], ['TMR', seg(st.tmr)]]
-    .map(([l, v]) => `<div class="kpi"><div class="v">${v}</div><div class="l">${l}</div></div>`).join('');
+  $('dTiles').innerHTML = [['Conversas (com e sem CSAT)', st.n.toLocaleString('pt-BR'), null], ['TMA', seg(st.tma), 'tma'], ['TMPR', seg(st.tmpr), 'tmpr'], ['TMR', seg(st.tmr), 'tmr']]
+    .map(([l, v, k]) => `<div class="kpi"${st.n ? ' tabindex="0"' + drillAttr({ tempos: T, ordem: k }) : ''}><div class="v">${v}</div><div class="l">${l}</div></div>`).join('');
   if (!T.length) { $('dCharts').innerHTML = '<section class="vcard"><div class="vempty">Sem dados de tempo neste período.</div></section>'; return; }
   const assunto = t => t.motivo || 'sem classificação';
   const serie = (titulo, sub, k, div, fmt, un, col) => seriesCard(`${titulo} por ${u}`, sub, temposSerie(T, k, div, fmt), { fmt, fmtTick: v => fmtN(v) + un, col });
@@ -1300,22 +1300,67 @@ function openDrill(el) {
   const card = el.closest('.vcard');
   const titulo = card ? card.querySelector('h3').textContent : el.querySelector('.l').textContent;
   const sub = card ? el.dataset.tip : el.querySelector('.v').textContent;
-  const list = [...g].sort((a, b) => b.date - a.date);
-  drillFrom = el;
+  drillFrom = el; drillSeq++;
   $('drillTitle').textContent = titulo;
+  if (g.tempos) return drillTempos(g, sub);
+  const list = [...g].sort((a, b) => b.date - a.date);
   $('drillSub').textContent = `${sub} · ${list.length} conversa(s) nesta lista`;
   $('drillList').innerHTML = list.map(c => `<button type="button" class="drow" data-id="${esc(c.id)}">
     <span class="dmain"><b>${esc(c.cliente || c.id)}</b><small>${fmtD(c.date)} · ${esc(c.agent)} · ${esc(c.motivo || 'sem classificação')}</small><small>Protocolo ${esc(c.id)}</small></span>
     <span class="dside"><span>CSAT ${sc(c.csat)}</span><span>(FCR) Resolvido no 1º? ${fcrTagC(c)}</span></span></button>`).join('');
   $('drill').classList.add('open'); $('drillList').scrollTop = 0; $('drillClose').focus();
 }
-function closeDrill() { $('drill').classList.remove('open'); $('drillList').innerHTML = ''; drillFrom = null; }
+function closeDrill() { $('drill').classList.remove('open'); $('drillList').innerHTML = ''; drillFrom = null; drillSeq++; }
+
+/* gráficos de tempo: as conversas são buscadas só no clique, pelas mesmas combinações de dia, atendente, fila e motivo da barra */
+let drillSeq = 0, drillT = null;
+const DRILL_PAG = 200;
+const tChave = (dia, norm, fila, motivo) => [dia, norm, fila, motivo].join('|');
+async function drillTempos(g, sub) {
+  /* texto vazio vai entre aspas e acompanhado de outro valor: sozinho, o banco entende como lista vazia */
+  const seq = drillSeq, un = f => { const v = [...new Set(g.tempos.map(f))]; return v.includes('') ? v.map(x => x === '' ? '""' : x).concat('__nada') : v; };
+  const chaves = new Set(g.tempos.map(t => tChave(t.dia, t.norm, t.filaRaw, t.motivoRaw)));
+  $('drillSub').textContent = sub;
+  $('drillList').innerHTML = '<div class="vempty">Carregando as conversas…</div>';
+  $('drill').classList.add('open'); $('drillClose').focus();
+  let all = [], from = 0;
+  for (;;) {
+    const r = await supa.from('tempos_conversas').select('*')
+      .in('dia', un(t => t.dia)).in('atendente_normalizado', un(t => t.norm)).in('fila', un(t => t.filaRaw)).in('motivo', un(t => t.motivoRaw))
+      .order('conversation_id').range(from, from + 999);
+    if (seq !== drillSeq) return;                       // fechou ou clicou em outra barra
+    if (r.error) { $('drillList').innerHTML = '<div class="vempty">Não consegui carregar as conversas. Feche e clique de novo.</div>'; return; }
+    all = all.concat(r.data);
+    if (r.data.length < 1000) break;
+    from += 1000;
+  }
+  const col = (g.ordem || '') + '_s';
+  const peso = c => c[col] == null ? -1 : +c[col];
+  const list = all.filter(c => chaves.has(tChave(c.dia, c.atendente_normalizado, c.fila, c.motivo)))
+    .sort(g.ordem ? (a, b) => peso(b) - peso(a) : (a, b) => b.dia.localeCompare(a.dia));
+  drillT = { list, n: DRILL_PAG };
+  $('drillSub').textContent = `${sub} · ${list.length.toLocaleString('pt-BR')} conversa(s) nesta lista, ${g.ordem ? 'do maior ' + g.ordem.toUpperCase() + ' para o menor' : 'da mais recente para a mais antiga'}`;
+  drillTemposLista(); $('drillList').scrollTop = 0;
+}
+function drillTemposLista() {
+  const t = v => fmtSec(v == null ? null : Math.round(+v));
+  const linha = c => {
+    const csat = DATA.find(x => x.id === c.conversation_id);
+    const corpo = `<span class="dmain"><b>${esc((csat && csat.cliente) || 'Protocolo ' + c.conversation_id)}</b><small>${c.dia.split('-').reverse().join('/')} · ${esc(c.atendente_nome)} · ${esc(motivoPt(c.motivo) || 'sem classificação')} · ${esc(c.fila)}</small><small>${csat ? 'Protocolo ' + esc(c.conversation_id) + ' · abrir aqui' : 'Abrir no Intercom ↗'}</small></span>
+      <span class="dside"><span>TMA ${t(c.tma_s)}</span><span>TMPR ${t(c.tmpr_s)}</span><span>TMR ${t(c.tmr_s)}</span></span>`;
+    return csat ? `<button type="button" class="drow" data-id="${esc(c.conversation_id)}">${corpo}</button>`
+      : `<a class="drow" href="${esc(intercomUrl(c.conversation_id))}" target="_blank" rel="noopener noreferrer" style="text-decoration:none">${corpo}</a>`;
+  };
+  const resto = drillT.list.length - drillT.n;
+  $('drillList').innerHTML = (drillT.list.slice(0, drillT.n).map(linha).join('') || '<div class="vempty">Nenhuma conversa encontrada.</div>')
+    + (resto > 0 ? `<button type="button" class="btn ghost" data-mais="1" style="margin:12px auto;display:block">Mostrar mais (${resto.toLocaleString('pt-BR')})</button>` : '');
+}
 ['dCharts', 'dTiles'].forEach(id => {
   $(id).addEventListener('click', e => { const el = e.target.closest('[data-drill]'); if (el) openDrill(el); });
   $(id).addEventListener('keydown', e => { const el = e.target.closest('[data-drill]'); if (el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openDrill(el); } });
 });
 $('drillClose').onclick = () => { const v = drillFrom; closeDrill(); if (v && v.isConnected) v.focus(); };
-$('drillList').addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (b) openDrawer(DATA.find(c => c.id === b.dataset.id)); });
+$('drillList').addEventListener('click', e => { if (e.target.closest('[data-mais]')) { e.stopPropagation(); drillT.n += DRILL_PAG; return drillTemposLista(); } const b = e.target.closest('[data-id]');if (b) openDrawer(DATA.find(c => c.id === b.dataset.id)); });
 document.addEventListener('pointerdown', e => { if ($('drill').classList.contains('open') && !e.target.closest('#drill, #drawer, #sugModal') && document.contains(e.target)) closeDrill(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('drill').classList.contains('open') && !$('drawer').classList.contains('open')) closeDrill(); });
 
