@@ -428,7 +428,8 @@
         <button class="tab" type="button" data-tab="conv"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Conversas e CSAT</span></button>
         <button class="tab" type="button" data-tab="ana"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16M7 17v-6M12 17V5M17 17v-9"/></svg><span>Dados</span></button>
         <div class="subs"><button type="button" class="nsub on" id="dPgCsat" aria-pressed="true">CSAT</button><button type="button" class="nsub" id="dPgTempo" aria-pressed="false">Tempos de atendimento</button></div>
-        <button class="tab" type="button" id="tabDev" data-tab="dev"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg><span>Desenvolvimento</span></button>
+        <button class="tab" type="button" data-tab="fb"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/></svg><span>Feedbacks</span></button>
+        <button class="tab" type="button" id="tabDev" data-tab="dev"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg><span>Quadro de Desenvolvimento</span></button>
         <button class="tab hidden" type="button" id="tabAcc" data-tab="acc"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Acessos</span></button>
         <button class="tab hidden" type="button" id="tabSug" data-tab="sug"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13l3-8h10l3 8v6H4zM4 13h5l1 2h4l1-2h5"/></svg><span>Sugestões recebidas</span></button>
       </nav>
@@ -540,8 +541,7 @@
       <div class="filters">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
           <div class="nbar" id="nBoxes"></div>
-          <div class="nbar" id="nView" style="margin-left:auto"><button type="button" class="nb on" data-v="lista">Feedbacks</button><button type="button" class="nb" data-v="quadro">Quadro de Desenvolvimento</button></div>
-          <button class="btn" id="nNew" type="button" style="width:auto;margin:0;padding:9px 18px">Escrever feedback</button>
+          <button class="btn" id="nNew" type="button" style="width:auto;margin:0 0 0 auto;padding:9px 18px">Escrever feedback</button>
         </div>
         <div id="nCompWrap" class="hidden"></div>
         <div class="ncards" id="nCards"></div>
@@ -551,7 +551,7 @@
         </div>
       </div>
       <div class="vcard" id="nList" style="margin-top:12px"></div>
-      <p class="note" style="margin-top:12px">Feedbacks são para aprendizado e conversa entre as pessoas. Não escreva dados pessoais de clientes (CPF, telefone, endereço).</p>
+      <p class="note" id="nNota" style="margin-top:12px">Feedbacks são para aprendizado e conversa entre as pessoas. Não escreva dados pessoais de clientes (CPF, telefone, endereço).</p>
     </div>
 
     <!-- aba sugestões recebidas (só o dono do site) -->
@@ -763,7 +763,7 @@ async function startApp(rows) {
 function applyView() {
   const sim = !!viewAs;
   $('viewBar').classList.toggle('hidden', !sim);
-  $('viewBar').textContent = sim && isAdm(me) ? `Você está agindo como ${viewAs} (administrador). Na aba Desenvolvimento, o que você escrever, responder ou mover sai em nome dela e fica marcado como feito por você. Volte em "Ver como: eu mesmo".` : sim && simSeesAll() ? `Você está vendo a tela como ${viewAs} (liderança): o time todo, como essa pessoa veria. Isso é só uma simulação da tela; na aba Desenvolvimento nada é enviado. Volte em "Ver como: eu mesmo".` : sim ? `Você está vendo a tela como ${viewAs}: só as conversas dela, como ela veria. Isso é só uma simulação da tela; na aba Desenvolvimento nada é enviado. Volte em "Ver como: eu mesmo".` : '';
+  $('viewBar').textContent = sim && isAdm(me) ? `Você está agindo como ${viewAs} (administrador). Em Feedbacks e no Quadro de Desenvolvimento, o que você escrever, responder ou mover sai em nome dela e fica marcado como feito por você. Volte em "Ver como: eu mesmo".` : sim && simSeesAll() ? `Você está vendo a tela como ${viewAs} (liderança): o time todo, como essa pessoa veria. Isso é só uma simulação da tela; em Feedbacks e no Quadro de Desenvolvimento nada é enviado. Volte em "Ver como: eu mesmo".` : sim ? `Você está vendo a tela como ${viewAs}: só as conversas dela, como ela veria. Isso é só uma simulação da tela; em Feedbacks e no Quadro de Desenvolvimento nada é enviado. Volte em "Ver como: eu mesmo".` : '';
   $('tabAcc').classList.toggle('hidden', !isLid(me) || sim);
   $('tabSug').classList.toggle('hidden', !souDono() || sim);
   if (sim && !$('tab-sug').classList.contains('hidden')) { document.querySelector('.tab[data-tab=sem]').click(); }
@@ -1013,10 +1013,12 @@ $('addForm').addEventListener('submit', async e => {
 /* ---------- 6) ABAS + ANÁLISE ---------- */
 document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
   document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === t));
-  ['sem', 'conv', 'ana', 'dev', 'acc', 'sug'].forEach(k => $('tab-' + k).classList.toggle('hidden', t.dataset.tab !== k || ($('loading') && !$('loading').classList.contains('hidden'))));
+  const secao = t.dataset.tab === 'fb' ? 'dev' : t.dataset.tab;   // Feedbacks e Quadro usam a mesma seção da página
+  if (secao === 'dev') nview = t.dataset.tab === 'fb' ? 'lista' : 'quadro';
+  ['sem', 'conv', 'ana', 'dev', 'acc', 'sug'].forEach(k => $('tab-' + k).classList.toggle('hidden', secao !== k || ($('loading') && !$('loading').classList.contains('hidden'))));
   closeDrawer(); KEEP.set('tab', t.dataset.tab); pageTitle(); menuOpen(false);
   if (t.dataset.tab === 'ana') renderDados();
-  if (t.dataset.tab === 'dev') { renderNotes(); loadCards(); }
+  if (secao === 'dev') { renderNotes(); loadCards(); }
   if (t.dataset.tab === 'sem') renderSemana();
   if (t.dataset.tab === 'sug') loadSugs();
 });
@@ -1543,7 +1545,6 @@ async function kbDel(id) {
   if (error || !data || !data.length) { alert('Não foi possível excluir o cartão.'); return; }
   CARDS = CARDS.filter(c => c.id !== id); CARDSIG = CARDS.map(c => c.id + c.status + c.titulo + (c.descricao || '')).join('|'); renderNotes();
 }
-$('nView').onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; nview = b.dataset.v; renderNotes(); };
 $('nList').addEventListener('click', e => { const b = e.target.closest('[data-kbm]'); if (b) kbMove(b.dataset.kbm, b.dataset.to); const ka = e.target.closest('[data-kbadd]'); if (ka) kbAdd(); const kd = e.target.closest('[data-kbdel]'); if (kd) kbDel(kd.dataset.kbdel); const g = e.target.closest('[data-pg]'); if (g && !g.disabled) { npage = +g.dataset.pg; renderNotes(); $('nList').scrollIntoView({ block: 'start' }); } });
 $('nList').addEventListener('change', e => { if (e.target.id === 'kbWho') { kbWho = e.target.value; renderNotes(); } });
 $('nList').addEventListener('dragstart', e => { const c = e.target.closest('.kcard'); if (c) { kbDrag = c.dataset.id; c.classList.add('drag'); } });
@@ -1559,8 +1560,8 @@ function renderNotes() {
   const podeEscrever = isLid(actor()) && !q;
   $('nNew').classList.toggle('hidden', !podeEscrever);
   if (!podeEscrever) { $('nCompWrap').classList.add('hidden'); $('nCompWrap').innerHTML = ''; }
-  document.querySelectorAll('#nView [data-v]').forEach(b => b.classList.toggle('on', b.dataset.v === nview));
-  ['nBoxes', 'nCards', 'nGrpRow'].forEach(i => $(i).classList.toggle('hidden', q));
+  ['nBoxes', 'nCards', 'nGrpRow', 'nNota'].forEach(i => $(i).classList.toggle('hidden', q));
+  $('nCards').closest('.filters').classList.toggle('hidden', q);   // no quadro não há filtros de feedback
   if (q) { $('nPreview').classList.toggle('hidden', !simulando()); if (simulando()) $('nPreview').textContent = ghost() ? 'Agindo como ' + actor().nome + ' (administrador): o que você mover ou enviar sai em nome dela, marcado como feito por você.' : 'Prévia como ' + actor().nome + ': só leitura.'; return renderKanban(); }
   if (nbox === 'time' && (simulando() || !notesOf('time').length)) nbox = 'rec';
   if (nbox === 'rtime' && !notesOf('rtime').length) nbox = 'rec';
@@ -1766,7 +1767,7 @@ function renderBell() {
   box.innerHTML = `<div class="bphead"><span>Notificações${novas ? ` · ${novas} nova${novas > 1 ? 's' : ''}` : ''}</span>${novas ? '<button class="lnk" type="button" data-all="1">Marcar tudo como lida</button>' : ''}</div>` +
     (itens.length ? itens.slice(0, 8).map(item).join('')
       : '<div class="bpempty">Você não tem notificações por enquanto. Quando alguém enviar um feedback ou atualizar o seu quadro, aparece aqui.</div>') +
-    `<div class="bpfoot"><button class="lnk" type="button" data-todas="1">Ver todas em Desenvolvimento</button></div>`;
+    `<div class="bpfoot"><button class="lnk" type="button" data-todas="1">Ver todos os feedbacks</button></div>`;
 }
 function bellOpen(on) {
   const box = $('bellPanel'); box.classList.toggle('hidden', !on); $('bell').setAttribute('aria-expanded', on ? 'true' : 'false');
@@ -1778,7 +1779,7 @@ function irParaAnotacoes(id) {
   bellOpen(false);
   if (viewAs) { viewAs = null; $('viewAs').value = ''; applyView(); }
   const alvo = id ? NOTES.find(x => x.id === id) : null, raiz = alvo ? rootOf(alvo) : null;
-  nbox = raiz && isEnv(raiz) ? 'env' : 'rec'; nft = null; document.querySelector('.tab[data-tab=dev]').click();
+  nbox = raiz && isEnv(raiz) ? 'env' : 'rec'; nft = null; document.querySelector('.tab[data-tab=fb]').click();
   if (raiz) id = raiz.id;
   if (id) setTimeout(() => { const el = document.querySelector(`#nList .nit[data-id="${id}"]`); if (el) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1700); } }, 80);
 }
