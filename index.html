@@ -30,15 +30,39 @@
   .demo-note{margin-top:14px;font-size:12px;color:var(--muted);border-top:1px dashed var(--line);padding-top:12px}
 
   /* app */
-  header{display:flex;align-items:center;gap:12px;padding:12px 20px;background:var(--header);border-bottom:1px solid var(--line);flex-wrap:wrap}
-  header .logo{font-weight:800;font-size:22px;letter-spacing:-.02em}
+  #app:not(.hidden){display:grid;grid-template-columns:232px minmax(0,1fr);align-items:start;min-height:100vh}
+  header{position:sticky;top:0;height:100vh;overflow-y:auto;display:flex;flex-direction:column;padding:16px 10px;background:var(--header);border-right:1px solid var(--line)}
+  header .logo{font-weight:800;font-size:20px;letter-spacing:-.02em}
   .logo i{font-style:normal;color:var(--brand)}
-  header .spacer{flex:1}
+  .shead{display:flex;align-items:center;justify-content:space-between;padding:0 10px 14px}
+  .menubtn{display:none}
+  .sbody{display:flex;flex-direction:column;flex:1}
+  .tabs,.sfoot{display:flex;flex-direction:column;gap:2px}
+  .sfoot{margin-top:auto;border-top:1px solid var(--line);padding-top:10px}
+  .tab,.sitem,.nsub{display:flex;align-items:center;gap:10px;width:100%;padding:9px 10px;border:0;border-radius:10px;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+  .tab:hover,.sitem:hover,.nsub:hover{background:rgba(35,36,42,.06)}
+  .tab svg,.sitem svg{flex:none}
+  .tab.on{background:var(--dark);color:#fff;font-weight:600}
+  .tab.on[data-tab=ana]{background:none;color:var(--ink)}
+  .subs{display:flex;flex-direction:column;gap:2px}
+  .nsub{padding:7px 10px 7px 38px;font-size:13px;color:var(--muted)}
+  .tab.on + .subs .nsub.on{background:var(--dark);color:#fff;font-weight:600}
+  .sitem .bn{position:static;margin-left:auto}
+  .sitem.avbtn{padding:6px 10px 6px 6px}
+  #userName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
   .pill{font-size:12px;padding:3px 9px;border-radius:99px;background:var(--bg);border:1px solid var(--line);color:var(--muted)}
-  main{max-width:1200px;margin:0 auto;padding:20px 16px 60px}
-  .tabs{display:flex;gap:6px;margin-bottom:16px}
-  .tab{padding:8px 16px;border-radius:999px;border:1px solid var(--line);background:var(--card);cursor:pointer}
-  .tab.on{background:var(--dark);color:#fff;border-color:var(--dark);font-weight:600}
+  .pagehead{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+  .pagehead h2{margin:0;font-size:20px;margin-right:auto}
+  main{width:100%;max-width:1200px;margin:0 auto;padding:20px 16px 60px;min-width:0}
+  @media(max-width:900px){
+    #app:not(.hidden){display:block}
+    header{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line);padding:10px}
+    .shead{padding:0 6px}
+    .menubtn{display:block;border:1px solid var(--line);border-radius:10px;background:none;color:var(--ink);font:inherit;padding:7px 12px;cursor:pointer}
+    .sbody{display:none}
+    header.open .sbody{display:flex;margin-top:10px}
+    .sfoot{margin-top:10px}
+  }
 
   .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:16px;background:var(--dark);border-radius:24px;padding:14px}
   .kpi{background:rgba(255,255,255,.07);border-radius:16px;padding:12px 14px;color:#fff}
@@ -393,30 +417,40 @@
 
 <!-- ============ APP ============ -->
 <div id="app" class="hidden">
-  <header>
-    <span class="logo">allu<i>.</i>CX Insights</span>
-    <span class="pill" id="roleTag"></span>
-    <select id="viewAs" class="viewas hidden" aria-label="Ver como" title="Ver como outra pessoa"></select>
-    <span class="spacer"></span>
-    <button class="btn ghost" id="sugBtn" type="button" aria-haspopup="dialog" title="Enviar uma melhoria ou um erro" style="width:auto;margin:0">Sugestões</button>
-    <button class="btn ghost bellbtn" id="bell" type="button" aria-label="Notificações" aria-haspopup="true" aria-expanded="false"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span id="bellN" class="bn hidden"></span></button>
-    <div id="bellPanel" class="bellpanel hidden" role="dialog" aria-label="Notificações"></div>
-    <button class="avbtn" id="avBtn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Meu perfil"><span id="avImg" class="nav" aria-hidden="true"></span><span id="userName"></span></button>
-    <div id="avMenu" class="bellpanel hidden" role="dialog" aria-label="Meu perfil"></div>
-    <input type="file" id="avFile" accept="image/png,image/jpeg,image/webp" class="hidden">
-    <button class="btn ghost" id="logout">Sair</button>
+  <header id="side">
+    <div class="shead">
+      <span class="logo">allu<i>.</i>CX Insights</span>
+      <button class="menubtn" id="menuBtn" type="button" aria-expanded="false">☰ Menu</button>
+    </div>
+    <div class="sbody">
+      <nav class="tabs" aria-label="Menu principal">
+        <button class="tab on" type="button" data-tab="sem"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v15H4zM4 10h16M8 3v4M16 3v4"/></svg><span>Minha semana</span></button>
+        <button class="tab" type="button" data-tab="conv"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Conversas e CSAT</span></button>
+        <button class="tab" type="button" data-tab="ana"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16M7 17v-6M12 17V5M17 17v-9"/></svg><span>Dados</span></button>
+        <div class="subs"><button type="button" class="nsub on" id="dPgCsat" aria-pressed="true">CSAT</button><button type="button" class="nsub" id="dPgTempo" aria-pressed="false">Tempos de atendimento</button></div>
+        <button class="tab" type="button" id="tabDev" data-tab="dev"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg><span>Desenvolvimento</span></button>
+        <button class="tab hidden" type="button" id="tabAcc" data-tab="acc"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Acessos</span></button>
+        <button class="tab hidden" type="button" id="tabSug" data-tab="sug"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13l3-8h10l3 8v6H4zM4 13h5l1 2h4l1-2h5"/></svg><span>Sugestões recebidas</span></button>
+      </nav>
+      <div class="sfoot">
+        <button class="sitem" id="sugBtn" type="button" aria-haspopup="dialog" title="Enviar uma melhoria ou um erro"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z"/></svg><span>Sugestões</span></button>
+        <button class="sitem" id="bell" type="button" aria-label="Notificações" aria-haspopup="true" aria-expanded="false"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span>Notificações</span><span id="bellN" class="bn hidden"></span></button>
+        <button class="sitem avbtn" id="avBtn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Meu perfil"><span id="avImg" class="nav" aria-hidden="true"></span><span id="userName"></span></button>
+        <button class="sitem" id="logout" type="button"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4H5v16h9M10 12h11M18 9l3 3-3 3"/></svg><span>Sair</span></button>
+      </div>
+    </div>
   </header>
+  <div id="bellPanel" class="bellpanel hidden" role="dialog" aria-label="Notificações"></div>
+  <div id="avMenu" class="bellpanel hidden" role="dialog" aria-label="Meu perfil"></div>
+  <input type="file" id="avFile" accept="image/png,image/jpeg,image/webp" class="hidden">
   <main>
-    <div class="tabs">
-      <button class="tab on" data-tab="sem">Minha semana</button>
-      <button class="tab" data-tab="conv">Conversas e CSAT</button>
-      <button class="tab" data-tab="ana">Dados</button>
-      <button class="tab" id="tabDev" data-tab="dev">Desenvolvimento</button>
-      <button class="tab hidden" id="tabAcc" data-tab="acc">Acessos</button>
-      <button class="tab hidden" id="tabSug" data-tab="sug">Sugestões recebidas</button>
+    <div class="pagehead">
+      <h2 id="pageTitle">Minha semana</h2>
+      <span class="pill" id="roleTag"></span>
+      <select id="viewAs" class="viewas hidden" aria-label="Ver como" title="Ver como outra pessoa"></select>
     </div>
 
-    <div id="viewBar" class="viewbar hidden"></div>
+    <div id="viewBar"class="viewbar hidden"></div>
     <div id="loading" class="loading">Carregando suas conversas…</div>
     <div id="loadError" class="alert err"></div>
 
@@ -484,7 +518,6 @@
 
     <!-- aba dados -->
     <div id="tab-ana" class="hidden">
-      <div class="nbar" style="margin-bottom:12px"><button type="button" class="nb on" id="dPgCsat" aria-pressed="true">CSAT</button><button type="button" class="nb" id="dPgTempo" aria-pressed="false">Tempos de atendimento</button></div>
       <div class="filters">
         <div class="fgrid">
           <div><label for="dPeriod">Período (atalhos)</label>
@@ -740,7 +773,8 @@ function applyView() {
   FILTERS.forEach(id => { $(id).value = ''; }); selTags.clear(); $('dAgent').value = '';
   resetPeriods();
   shown = PAGE; closeDrawer(); closeDrill(); setupFilters(); fillTagFilter(); render();
-  document.querySelector('.tab[data-tab=sem]').textContent = seesAllNow() ? 'Resumo da semana' : 'Minha semana';
+  document.querySelector('.tab[data-tab=sem] span').textContent = seesAllNow() ? 'Resumo da semana' : 'Minha semana';
+  pageTitle();
   swInit(); renderSemana();
 }
 $('viewAs').addEventListener('change', e => { viewAs = e.target.value || null; applyView(); });
@@ -980,7 +1014,7 @@ $('addForm').addEventListener('submit', async e => {
 document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
   document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === t));
   ['sem', 'conv', 'ana', 'dev', 'acc', 'sug'].forEach(k => $('tab-' + k).classList.toggle('hidden', t.dataset.tab !== k || ($('loading') && !$('loading').classList.contains('hidden'))));
-  closeDrawer(); KEEP.set('tab', t.dataset.tab);
+  closeDrawer(); KEEP.set('tab', t.dataset.tab); pageTitle(); menuOpen(false);
   if (t.dataset.tab === 'ana') renderDados();
   if (t.dataset.tab === 'dev') { renderNotes(); loadCards(); }
   if (t.dataset.tab === 'sem') renderSemana();
@@ -1199,8 +1233,25 @@ let dPage = 'csat';
 ['dPgCsat', 'dPgTempo'].forEach(id => $(id).addEventListener('click', () => {
   dPage = id === 'dPgTempo' ? 'tempo' : 'csat';
   [['dPgCsat', 'csat'], ['dPgTempo', 'tempo']].forEach(([b, p]) => { $(b).classList.toggle('on', p === dPage); $(b).setAttribute('aria-pressed', p === dPage); });
-  closeDrill(); renderDados();
+  closeDrill();
+  const aba = document.querySelector('.tab[data-tab=ana]');
+  if (aba.classList.contains('on')) { renderDados(); pageTitle(); menuOpen(false); } else aba.click();   // clicado de outra tela: abre Dados
 }));
+/* título da tela e menu recolhível do celular */
+function pageTitle() {
+  const t = document.querySelector('.tab.on');
+  $('pageTitle').textContent = t.dataset.tab === 'ana' ? 'Dados · ' + $(dPage === 'tempo' ? 'dPgTempo' : 'dPgCsat').textContent : t.textContent.trim();
+}
+function menuOpen(on) { $('side').classList.toggle('open', on); $('menuBtn').setAttribute('aria-expanded', on ? 'true' : 'false'); }
+$('menuBtn').onclick = () => menuOpen(!$('side').classList.contains('open'));
+/* avisos e perfil abrem ao lado do botão no menu lateral; no celular, abaixo dele */
+function placePanel(box, btn, max) {
+  const w = Math.min(max, innerWidth - 16), r = btn.getBoundingClientRect(), lado = innerWidth > 900;
+  box.style.width = w + 'px';
+  box.style.top = lado ? 'auto' : (r.bottom + 8) + 'px';
+  box.style.bottom = lado ? Math.max(8, innerHeight - r.bottom) + 'px' : 'auto';
+  box.style.left = (lado ? r.right + 12 : Math.min(Math.max(8, r.right - w), innerWidth - w - 8)) + 'px';
+}
 function renderDados() {
   if (!me) return;
   if (dPage === 'tempo') return renderDadosTempo();
@@ -1676,8 +1727,7 @@ function bellOpen(on) {
   const box = $('bellPanel'); box.classList.toggle('hidden', !on); $('bell').setAttribute('aria-expanded', on ? 'true' : 'false');
   if (!on) return;
   renderBell();
-  const w = Math.min(380, innerWidth - 16), r = $('bell').getBoundingClientRect();
-  box.style.width = w + 'px'; box.style.top = (r.bottom + 8) + 'px'; box.style.left = Math.min(Math.max(8, r.right - w), innerWidth - w - 8) + 'px';
+  placePanel(box, $('bell'), 380);
 }
 function irParaAnotacoes(id) {
   bellOpen(false);
@@ -1762,8 +1812,7 @@ function avOpen(on) {
   const box = $('avMenu'); box.classList.toggle('hidden', !on); $('avBtn').setAttribute('aria-expanded', on ? 'true' : 'false');
   if (!on) return;
   avMenuRender();
-  const w = Math.min(320, innerWidth - 16), r = $('avBtn').getBoundingClientRect();
-  box.style.width = w + 'px'; box.style.top = (r.bottom + 8) + 'px'; box.style.left = Math.min(Math.max(8, r.right - w), innerWidth - w - 8) + 'px';
+  placePanel(box, $('avBtn'), 320);
 }
 async function avUpload(file) {
   const m = $('avMsg'); msg(m, '', '');
@@ -2279,7 +2328,7 @@ function sugOpen(on) {
 }
 function sugBadge() {
   const novas = SUGS.filter(x => x.status === 'nova').length;
-  $('tabSug').textContent = 'Sugestões recebidas' + (souDono() && novas ? ` (${novas})` : '');
+  $('tabSug').querySelector('span').textContent = 'Sugestões recebidas' +(souDono() && novas ? ` (${novas})` : '');
 }
 async function loadSugs() {
   if (!me) return;
