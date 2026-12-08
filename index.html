@@ -1430,7 +1430,8 @@ const isTime = n => me && !n.privado && n.de_id !== actor().id && n.para_id !== 
 const unreadN = () => NOTES.filter(n => me && n.para_id === me.id && !n.privado && n.de_id !== me.id && !n.lida_em).length + AVISOS.filter(a => !a.lida_em).length;
 function updateBell() { renderBell(); const k = unreadN(), b = $('bellN'); b.textContent = k > 99 ? '99+' : k; b.classList.toggle('hidden', !k); $('bell').setAttribute('aria-label', k ? `Notificações: ${k} nova(s)` : 'Notificações'); }
 const feito = n => !!n.concluida_em;
-const notesOf = box => NOTES.filter(n => !n.resposta_a).filter(box === 'ras' ? isRas : box === 'rtime' ? (n => n.privado && n.de_id !== actor().id && isLid(actor())) : box === 'conc' ? (n => feito(n) && (isRec(n) || isEnv(n) || isTime(n)))
+const isRasTime = n => me && n.privado && n.de_id !== actor().id && isLid(actor());   // comentários que o time guardou para si
+const notesOf = box => NOTES.filter(n => !n.resposta_a).filter(box === 'ras' ? (n => !feito(n) && isRas(n)) : box === 'rtime' ? (n => !feito(n) && isRasTime(n)) : box === 'conc' ? (n => feito(n) && (isRec(n) || isEnv(n) || isTime(n) || isRas(n) || isRasTime(n)))
   : (n => !feito(n) && (box === 'rec' ? isRec(n) : box === 'env' ? isEnv(n) : isTime(n))));
 let npage = 0; const NPP = 10;
 
@@ -1462,17 +1463,17 @@ function noteItem(n, box, noDrawer) {
   const outro = box === 'rec' ? n.de_id : n.para_id;
   const eu = id => !simulando() && id === actor().id;
   const quem = proprio(n) ? `<b>${esc(n.de_id === actor().id ? 'Você' : pname(n.de_id))}</b> <span class="to">${n.de_id === actor().id ? 'para você · a liderança também vê' : 'registrou para si'}</span>`
-    : n.privado ? (n.de_id === actor().id ?'<b>Rascunho</b> <span class="to">só você e a liderança veem</span>' : `<b>${esc(pname(n.de_id))}</b> <span class="to">rascunho (visível à liderança)</span>`)
+    : n.privado ? (n.de_id === actor().id ?'<b>Comentário</b> <span class="to">só você e a liderança veem</span>' : `<b>${esc(pname(n.de_id))}</b> <span class="to">comentário (visível à liderança)</span>`)
     : `<b>${esc(eu(n.de_id) ? 'Você' : pname(n.de_id))}</b> <span class="to">enviado para <b>${esc(eu(n.para_id) ? 'você' : pname(n.para_id))}</b></span>`;
   const novo = box === 'rec' && !n.lida_em;
   const status = '';
   const conv = noDrawer ? (n.trecho ? `<a data-goto="${n.id}">Ver no texto ↑</a>` : '') : !n.conversation_id ? '<span>Sem conversa ligada</span>'
     : DATA.some(c => c.id === n.conversation_id) ? `<a data-conv="${esc(n.conversation_id)}">${n.trecho ? 'Abrir no trecho' : 'Abrir conversa'} …${esc(n.conversation_id.slice(-8))}</a>`
     : `<span title="Essa conversa não está mais no site, ou você não tem acesso a ela">Conversa …${esc(n.conversation_id.slice(-8))} indisponível</span>`;
-  const podeFim = !n.privado && !n.resposta_a && (n.para_id === actor().id || n.de_id === actor().id || isAdm(me)) && !bloq();
+  const podeFim = !n.resposta_a &&(n.para_id === actor().id || n.de_id === actor().id || isAdm(me)) && !bloq();
   const concl = feito(n) ? `<span class="tp elogio">✓ Concluído ${hora(new Date(n.concluida_em))}</span>` : '';
   const fim = podeFim ? (feito(n) ? `<button class="lnk" data-undo="${n.id}" type="button">Reabrir</button>` : `<button class="donebtn" data-done="${n.id}" type="button">✓ Concluir</button>`) : '';
-  const apagar = (n.de_id === actor().id || isAdm(me)) && !bloq() ? `<button class="lnk" data-del="${n.id}" type="button">${n.privado && !proprio(n) ? 'Apagar rascunho' : 'Excluir'}</button>` : '';
+  const apagar = (n.de_id === actor().id || isAdm(me)) && !bloq() ? `<button class="lnk" data-del="${n.id}" type="button">${n.privado && !proprio(n) ? 'Apagar comentário' : 'Excluir'}</button>` : '';
   const novaR = !simulando() && repliesOf(n.id).some(r => r.para_id === me.id && !r.lida_em);
   const resp = podeResp(n) && !RDRAFT.has(n.id) ? `<button class="lnk rbtn" data-reply="${n.id}" type="button">Responder</button>` : '';
   return `<div class="nit${novo ? ' novo' : ''}" data-id="${n.id}"><div class="nav">${avatarHtml(n.de_id, pname(n.de_id))}</div><div style="flex:1;min-width:0">
@@ -1567,10 +1568,10 @@ function renderNotes() {
   if (nbox === 'rtime' && !notesOf('rtime').length) nbox = 'rec';
   const pv = $('nPreview'), sp = simPerson();
   pv.classList.toggle('hidden', !simulando());
-  pv.textContent = !simulando() ? '' : ghost() ? `Agindo como ${actor().nome} (administrador): você vê as anotações dela, inclusive rascunhos. O que você escrever ou responder sai em nome dela e fica marcado como enviado por você.` : sp ? `Prévia como ${sp.nome}: a lista de destinos é a dela e nada é enviado. Aparecem só as anotações dela que você tem permissão de ver (rascunhos privados nunca aparecem).` : `Não encontrei ${viewAs} na lista de acessos, então não dá para simular esta aba.`;
-  const boxes = [['rec', 'Recebidas'], ['env', 'Enviadas'], ['ras', 'Para mim e rascunhos']];
+  pv.textContent = !simulando() ? '' : ghost() ? `Agindo como ${actor().nome} (administrador): você vê as anotações dela, inclusive os comentários dela. O que você escrever ou responder sai em nome dela e fica marcado como enviado por você.` : sp ? `Prévia como ${sp.nome}: a lista de destinos é a dela e nada é enviado. Aparecem só as anotações dela que você tem permissão de ver (comentários privados nunca aparecem).` : `Não encontrei ${viewAs} na lista de acessos, então não dá para simular esta aba.`;
+  const boxes = [['rec', 'Recebidas'], ['env', 'Enviadas'], ['ras', 'Meus comentários']];
   if (!simulando() && notesOf('time').length) boxes.push(['time', 'Do time']);
-  if (isLid(actor()) && notesOf('rtime').length) boxes.push(['rtime', 'Do time: para si e rascunhos']);
+  if (isLid(actor()) && notesOf('rtime').length) boxes.push(['rtime', 'Comentários do time']);
   boxes.push(['conc', 'Concluídos']);
   $('nBoxes').innerHTML = boxes.map(([k, l]) => `<button type="button" class="nb${nbox === k ? ' on' : ''}" data-b="${k}">${l} (${notesOf(k).length})</button>`).join('');
   const L = notesOf(nbox);
@@ -1580,7 +1581,7 @@ function renderNotes() {
   const pages = Math.max(1, Math.ceil(S0.length / NPP)); if (npage >= pages) npage = pages - 1;
   const S = S0.slice(npage * NPP, (npage + 1) * NPP);
   let h = '';
-  if (!S.length) h = `<div class="vempty">${nbox === 'rec' ? 'Quando alguém enviar um feedback para você, ele aparece aqui.' : nbox === 'conc' ? 'Quando você concluir um feedback, ele aparece aqui.' : nbox === 'env' ? 'Você ainda não enviou feedbacks.' : nbox === 'ras' ? 'Seus pontos positivos e rascunhos aparecem aqui. Só você e a liderança veem.' : 'Nada por aqui.'} ${isLid(actor()) ? 'Use "Escrever feedback" ou abra uma conversa para anotar um trecho.' : 'Abra uma conversa para anotar um trecho.'}</div>`;
+  if (!S.length) h = `<div class="vempty">${nbox === 'rec' ? 'Quando alguém enviar um feedback para você, ele aparece aqui.' : nbox === 'conc' ? 'Quando você concluir um feedback, ele aparece aqui.' : nbox === 'env' ? 'Você ainda não enviou feedbacks.' : nbox === 'ras' ? 'Seus comentários e pontos positivos aparecem aqui. Só você e a liderança veem.' : 'Nada por aqui.'} ${isLid(actor()) ? 'Use "Escrever feedback" ou abra uma conversa para anotar um trecho.' : 'Abra uma conversa para anotar um trecho.'}</div>`;
   else if (ngrp === 'tipo') h = TIPOS.map(([k, l]) => { const G = S.filter(n => n.tipo === k); return G.length ? `<div class="ngroup"><span class="tp ${k}">${l} · ${G.length}</span>${k === 'melhoria' ? ' <span class="when" style="font-size:12px;color:var(--muted)">para focar</span>' : ''}${G.map(n => noteItem(n, nbox)).join('')}</div>` : ''; }).join('');
   else {
     const P = new Map();
@@ -1614,10 +1615,10 @@ function prepComposer(p, getCtx) {
   const meu = () => soParaSi(actor(), selTipo.value);
   const destinos = () => {
     dest.innerHTML = meu() ? '<option value="priv">Para mim (a liderança também vê)</option>'
-      : recipients().map(r => `<option value="${r.id}">${esc(r.nome)}${r.id === actor().lider_direto_id ? ' (liderança direta)' : ''}</option>`).join('') + '<option value="priv">Só para mim (rascunho; a liderança também vê)</option>';
+      : recipients().map(r => `<option value="${r.id}">${esc(r.nome)}${r.id === actor().lider_direto_id ? ' (liderança direta)' : ''}</option>`).join('') + '<option value="priv">Só para mim (comentário; a liderança também vê)</option>';
   };
   destinos();
-  const lbl = () => { $(p + 'Send').textContent = bloq() ? 'Envio desativado na prévia' : dest.value === 'priv' ? (selTipo.value === 'elogio' ? 'Salvar ponto positivo' : 'Salvar rascunho') :'Enviar para ' + (NPEOPLE.get(dest.value) || {}).nome + (ghost() ? ' (como ' + actor().nome + ')' : ''); $(p + 'Send').disabled = bloq(); };
+  const lbl = () => { $(p + 'Send').textContent = bloq() ? 'Envio desativado na prévia' : dest.value === 'priv' ? (selTipo.value === 'elogio' ? 'Salvar ponto positivo' : 'Salvar comentário') :'Enviar para ' + (NPEOPLE.get(dest.value) || {}).nome + (ghost() ? ' (como ' + actor().nome + ')' : ''); $(p + 'Send').disabled = bloq(); };
   dest.onchange = lbl; selTipo.onchange = () => { destinos(); lbl(); }; lbl();
   const aviso = 'Você está no modo "Ver como": o envio fica desativado para não sair nada em nome de outra pessoa. Para escrever de verdade, volte em "Ver como: eu mesmo", no topo da página.';
   if (bloq()) msg($(p + 'Msg'), 'ok', aviso);
@@ -1637,7 +1638,7 @@ function prepComposer(p, getCtx) {
     if (error) return msg($(p + 'Msg'), 'err', 'Não foi possível enviar. ' + error.message);
     NOTES.unshift(data); $(p + 'Txt').value = '';
     if (ctx.clearQuote) ctx.clearQuote();
-    msg($(p + 'Msg'), 'ok', priv ? (data.tipo === 'elogio' ? 'Ponto positivo salvo. Só você e a liderança veem.' : 'Rascunho salvo. Só você e a liderança veem.') :'Anotação enviada para ' + pname(data.para_id) + '.');
+    msg($(p + 'Msg'), 'ok', priv ? (data.tipo === 'elogio' ? 'Ponto positivo salvo. Só você e a liderança veem.' : 'Comentário salvo. Só você e a liderança veem.') :'Anotação enviada para ' + pname(data.para_id) + '.');
     updateBell(); renderNotes(); if (p === 'nd') renderDrawerNotes();
   };
 }
@@ -1705,7 +1706,7 @@ async function noteClick(e) {
     const n = NOTES.find(x => x.id === del.dataset.del); if (!n) return;
     const k = repliesOf(n.id).length;
     const ask = proprio(n) ? 'Excluir este ponto positivo? Isso não pode ser desfeito.'
-      : n.privado ? 'Apagar este rascunho? Isso não pode ser desfeito.'
+      : n.privado ? 'Apagar este comentário? Isso não pode ser desfeito.'
       : n.resposta_a ? 'Excluir esta resposta? Ela some também para quem a recebeu. Isso não pode ser desfeito.'
       : `Excluir esta anotação${k ? ` e ${k === 1 ? 'a resposta dela' : 'as ' + k + ' respostas dela'}` : ''}? Ela some também para ${pname(n.para_id)} e para quem acompanha. Isso não pode ser desfeito.`;
     if (!confirm(ask)) return;
