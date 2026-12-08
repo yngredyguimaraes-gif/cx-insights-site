@@ -36,6 +36,8 @@
   .logo i{font-style:normal;color:var(--brand)}
   .shead{display:flex;align-items:center;justify-content:space-between;padding:0 10px 14px}
   .menubtn{display:none}
+  .minibtn{flex:none;display:flex;padding:6px;border:1px solid var(--line);border-radius:10px;background:none;color:var(--ink);cursor:pointer}
+  .seta{margin-left:auto;transition:transform .15s}
   .sbody{display:flex;flex-direction:column;flex:1}
   .tabs,.sfoot{display:flex;flex-direction:column;gap:2px}
   .sfoot{margin-top:auto;border-top:1px solid var(--line);padding-top:10px}
@@ -54,7 +56,23 @@
   .pagehead{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:16px}
   .pagehead h2{margin:0;font-size:20px;margin-right:auto}
   main{width:100%;max-width:1200px;margin:0 auto;padding:20px 16px 60px;min-width:0}
+  /* grupo Dados recolhido */
+  .tabs.semsubs .subs{display:none}
+  .tabs.semsubs .seta{transform:rotate(-90deg)}
+  .tabs.semsubs .tab.on[data-tab=ana]{background:var(--dark);color:#fff}
+  /* menu recolhido: só os ícones (no computador) */
+  @media(min-width:901px){
+    #app.mini:not(.hidden){grid-template-columns:64px minmax(0,1fr)}
+    #app.mini header{padding:16px 8px}
+    #app.mini .shead{justify-content:center;padding:0 0 14px}
+    #app.mini .logo,#app.mini .subs,#app.mini .seta,#app.mini .tab span,#app.mini .sitem span:not(.nav):not(.bn){display:none}
+    #app.mini .tab,#app.mini .sitem{justify-content:center;padding-left:0;padding-right:0;position:relative}
+    #app.mini .tab.on[data-tab=ana]{background:var(--dark);color:#fff}
+    #app.mini .sitem .bn{position:absolute;top:0;right:0}
+    #app.mini .minibtn svg{transform:rotate(180deg)}
+  }
   @media(max-width:900px){
+    .minibtn{display:none}
     #app:not(.hidden){display:block}
     header{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line);padding:10px}
     .shead{padding:0 6px}
@@ -420,13 +438,14 @@
   <header id="side">
     <div class="shead">
       <span class="logo">allu<i>.</i>CX Insights</span>
+      <button class="minibtn" id="miniBtn" type="button" aria-label="Recolher o menu" title="Recolher o menu"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 6l-6 6 6 6M19 6l-6 6 6 6"/></svg></button>
       <button class="menubtn" id="menuBtn" type="button" aria-expanded="false">☰ Menu</button>
     </div>
     <div class="sbody">
       <nav class="tabs" aria-label="Menu principal">
         <button class="tab on" type="button" data-tab="sem"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v15H4zM4 10h16M8 3v4M16 3v4"/></svg><span>Minha semana</span></button>
         <button class="tab" type="button" data-tab="conv"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Conversas e CSAT</span></button>
-        <button class="tab" type="button" data-tab="ana"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16M7 17v-6M12 17V5M17 17v-9"/></svg><span>Dados</span></button>
+        <button class="tab" type="button" data-tab="ana"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16M7 17v-6M12 17V5M17 17v-9"/></svg><span>Dados</span><svg class="seta" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
         <div class="subs"><button type="button" class="nsub on" id="dPgCsat" aria-pressed="true">CSAT</button><button type="button" class="nsub" id="dPgTempo" aria-pressed="false">Tempos de atendimento</button></div>
         <button class="tab" type="button" data-tab="fb"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/></svg><span>Feedbacks</span></button>
         <button class="tab" type="button" id="tabDev" data-tab="dev"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg><span>Quadro de Desenvolvimento</span></button>
@@ -1246,6 +1265,28 @@ function pageTitle() {
 }
 function menuOpen(on) { $('side').classList.toggle('open', on); $('menuBtn').setAttribute('aria-expanded', on ? 'true' : 'false'); }
 $('menuBtn').onclick = () => menuOpen(!$('side').classList.contains('open'));
+/* recolher o menu inteiro e o grupo Dados; a escolha fica salva neste navegador */
+const PREF = { get(k) { try { return localStorage.getItem('cx_' + k) === '1'; } catch (_) { return false; } }, set(k, v) { try { localStorage.setItem('cx_' + k, v ? '1' : '0'); } catch (_) {} } };
+function menuMini(on) {
+  $('app').classList.toggle('mini', on); PREF.set('mini', on);
+  const txt = on ? 'Abrir o menu' : 'Recolher o menu';
+  $('miniBtn').title = txt; $('miniBtn').setAttribute('aria-label', txt); $('miniBtn').setAttribute('aria-expanded', on ? 'false' : 'true');
+  document.querySelectorAll('#side .tab, #logout').forEach(b => { b.title = on ? b.textContent.trim() : ''; });   // nome ao passar o mouse no ícone
+  $('sugBtn').title = on ? 'Sugestões' : 'Enviar uma melhoria ou um erro';
+  $('bell').title = on ? 'Notificações' : '';
+}
+function dadosFechado(on) {
+  document.querySelector('#side .tabs').classList.toggle('semsubs', on); PREF.set('semsubs', on);
+  document.querySelector('.tab[data-tab=ana]').setAttribute('aria-expanded', on ? 'false' : 'true');
+}
+$('miniBtn').onclick = () => menuMini(!$('app').classList.contains('mini'));
+/* na captura, para saber se Dados já estava aberto antes do clique trocar de tela */
+document.querySelector('.tab[data-tab=ana]').addEventListener('click', e => {
+  if ($('app').classList.contains('mini') && innerWidth > 900) { menuMini(false); return dadosFechado(false); }   // ícone: abre o menu para escolher a página
+  const jaAberta = e.currentTarget.classList.contains('on');
+  dadosFechado(jaAberta && !document.querySelector('#side .tabs').classList.contains('semsubs'));
+}, true);
+menuMini(PREF.get('mini')); dadosFechado(PREF.get('semsubs'));
 /* avisos e perfil abrem ao lado do botão no menu lateral; no celular, abaixo dele */
 function placePanel(box, btn, max) {
   const w = Math.min(max, innerWidth - 16), r = btn.getBoundingClientRect(), lado = innerWidth > 900;
