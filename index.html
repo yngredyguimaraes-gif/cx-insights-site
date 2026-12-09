@@ -101,6 +101,15 @@
   tbody tr:hover{background:rgba(35,36,42,.04)}
   .score{display:inline-block;min-width:28px;text-align:center;border-radius:999px;padding:2px 8px;font-weight:700;color:#fff}
   .s5,.s4{background:var(--good)} .s3{background:var(--warn)} .s2,.s1{background:var(--bad)}
+  .score.sx{background:var(--line);color:var(--muted);text-decoration:line-through}
+  .descbar{border:1px solid var(--line);border-radius:14px;padding:10px 14px;margin:0 0 12px;background:var(--card)}
+  .descbar.on{border-color:var(--warn);background:rgba(217,154,0,.10)}
+  .descbar label{display:flex;gap:8px;align-items:center;font-size:13.5px;cursor:pointer}
+  .descbar .dlk{margin-left:auto;font-size:11.5px;color:var(--muted)}
+  .descbar input[type=text]{width:100%;margin-top:8px}
+  .descbar .dbtns{display:flex;gap:8px;align-items:center;margin-top:8px}
+  .descbar .dmsg{font-size:12px;color:var(--bad)}
+  .descbadge{display:inline-block;font-size:11.5px;font-weight:600;color:var(--warn);border:1px solid var(--warn);border-radius:999px;padding:1px 8px;margin-left:8px;vertical-align:2px}
   .tag{font-size:12px;padding:2px 8px;border-radius:99px;border:1px solid var(--line);white-space:nowrap}
   .tag.yes{color:var(--good);border-color:var(--good)} .tag.no{color:var(--bad);border-color:var(--bad)}
   .empty{padding:30px;text-align:center;color:var(--muted)}
@@ -703,7 +712,7 @@ supa.auth.onAuthStateChange((event, session) => {
 });
 function showLogin() {
   if (me) { KEEP.set('tab', null); KEEP.set('conv', null); }   // saiu da conta: o F5 não deve reabrir nada
-  me = null; DATA = []; REVMAP = new Map(); reviewQueue = []; NOTES = []; RDRAFT.clear(); MYMARK = new Map(); GTAGS = new Map(); SALVAS = []; TEMPOS = []; SUGS = []; CARDS = []; CARDSIG = ''; AVISOS = []; sugOpen(false); NPEOPLE = new Map(); AVATAR = new Map(); avSig = ''; clearInterval(notesTimer); closeDrawer(); closeDrill();
+  me = null; DATA = []; REVMAP = new Map(); reviewQueue = []; NOTES = []; RDRAFT.clear(); MYMARK = new Map(); GTAGS = new Map(); SALVAS = []; TEMPOS = []; SUGS = []; DESCS = new Map(); CARDS = []; CARDSIG = ''; AVISOS = []; sugOpen(false); NPEOPLE = new Map(); AVATAR = new Map(); avSig = ''; clearInterval(notesTimer); closeDrawer(); closeDrill();
   $('app').classList.add('hidden'); $('login').classList.remove('hidden');
 }
 async function bootstrap(session) {
@@ -737,7 +746,7 @@ const mapRow = r => ({
   fcrParcial: r.fcr_parcial,
   id: r.conversation_id, date: new Date(r.aberta_em), fim: r.encerrada_em ? new Date(r.encerrada_em) : null,
   avaliado: r.avaliado_em ? new Date(r.avaliado_em) : null, canal: r.canal, motivo: motivoPt(r.motivo),
-  fila: r.fila || '', cliente: r.cliente_nome || '', agent:r.atendente_nome || '(sem nome)', csat: r.csat_nota, comment: r.csat_comentario, resolvido: r.resolvido_cliente,
+  fila: r.fila || '', cliente: r.cliente_nome || '', agent:r.atendente_nome || '(sem nome)', csat: r.csat_desconsiderado ? null : r.csat_nota, csatOrig: r.csat_nota, desc: !!r.csat_desconsiderado, comment: r.csat_comentario, resolvido: r.resolvido_cliente,
   fcr: r.fcr, dur: r.tempo_atendimento_s, pausas: r.pausas_descontadas || 0,
   gap: r.tempo_entre_respostas_s == null ? null : Number(r.tempo_entre_respostas_s), first: r.primeira_resposta_s, longa: !!r.espera_longa
 });
@@ -771,7 +780,7 @@ async function startApp(rows) {
   loadTeamWeekly();
   loadTempos();
   loadReviews(); loadMarks(); $('tabSug').classList.toggle('hidden', !souDono()); loadSugs();
-  if (isLid(me)) loadPeople();
+  if (isLid(me)) { loadPeople(); loadDescs(); }
   if (RESTORE) {
     const r = RESTORE; RESTORE = null;
     const t = r.tab && document.querySelector(`.tab[data-tab="${r.tab}"]`);
@@ -825,8 +834,8 @@ function filtered() {
     if (pb && c.date >= pb) return false;
     if (f.agent && c.agent !== f.agent) return false;
     if (!daFila(c, $('fFila').value)) return false;
-    if (f.csat === 'low' && !(c.csat <= 2)) return false;
-    if (f.csat === 'high' && !(c.csat >= 4)) return false;
+    if (f.csat === 'low' && !(c.csat != null && c.csat <= 2)) return false;
+    if (f.csat === 'high' && !(c.csat != null && c.csat >= 4)) return false;
     if (/^[1-5]$/.test(f.csat) && c.csat !== +f.csat) return false;
     if (f.fcr && fcrVal(c) !== f.fcr) return false;   // Sim/Não já inclui os parciais
     if (f.fav && !isFav(c.id)) return false;
@@ -853,7 +862,9 @@ const fcrVal = c => c.fcr === 'sim' || c.fcr === 'nao' ? c.fcr : (c.fcr === 'em_
 const fcrTagC = c => c.fcr === 'em_apuracao' && c.fcrParcial ? `<span class="tag" title="Ainda dentro dos 7 dias: o cliente pode voltar até fechar a janela">${c.fcrParcial === 'sim' ? 'Sim' : 'Não'} · parcial</span>` : fcrTag(c.fcr);
 const fcrTag = v => { const [t, k] = FCR_LABEL[v] || ['—', '']; return `<span class="tag ${k}">${t}</span>`; };
 const sc = n => `<span class="score s${n}">${n}</span>`;
-const avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
+/* nota da conversa: se a liderança desconsiderou, aparece riscada e não entra em nenhuma conta (c.csat fica vazio) */
+const scc = c => c.desc ? `<span class="score sx" title="Nota desconsiderada: não entra nas médias">${c.csatOrig}</span>` : sc(c.csat);
+const avg = a => { const k = a.filter(v => v != null); return k.length ? k.reduce((x, y) => x + y, 0) / k.length : null; };
 const nums = (list, f) => list.map(f).filter(v => v != null);
 
 function render() {
@@ -868,8 +879,8 @@ function render() {
   const fcrOk = list.filter(c => fcrVal(c));
   const mDur = avg(nums(list, c => c.dur)), mFirst = avg(nums(list.filter(c => !c.longa), c => c.first));
   $('kpis').innerHTML = [
-    ['CSAT médio', list.length ? avg(list.map(c => c.csat)).toFixed(2) : '—'],
-    ['Notas 4 e 5 (satisfeitos)', list.length ? Math.round(list.filter(c => c.csat >= 4).length / list.length * 100) + '%' : '—'],
+    ['CSAT médio', list.some(c => c.csat != null) ? avg(list.map(c => c.csat)).toFixed(2) : '—'],
+    ['Notas 4 e 5 (satisfeitos)', list.some(c => c.csat != null) ? Math.round(list.filter(c => c.csat >= 4).length / list.filter(c => c.csat != null).length * 100) + '%' : '—'],
     ['(FCR) Resolvido no primeiro contato? (inclui parciais)', fcrOk.length ? Math.round(fcrOk.filter(c => fcrVal(c) === 'sim').length / fcrOk.length * 100) + '%' : '—'],
     ['Tempo médio de atendimento', fmtSec(mDur)],
     ['1ª resposta (média, sem esperas longas)', fmtSec(mFirst)],
@@ -880,7 +891,7 @@ function render() {
   if (!list.length) { const ult = DATA.length ? DATA.reduce((m, c) => c.date > m ? c.date : m, DATA[0].date) : null; $('empty').textContent = 'Nenhuma conversa com esses filtros.' + (ult ? ' A conversa mais recente carregada é de ' + ult.toLocaleDateString('pt-BR') + '. Escolha "Todo o período" para ver tudo.' : ''); }
   $('rows').innerHTML = list.slice(0, shown).map(c => `<tr data-id="${esc(c.id)}">
     <td><strong>${esc(c.id)}</strong>${simulando() ? '' : ` <button class="star${isFav(c.id) ? ' on' : ''}" type="button" data-fav="${esc(c.id)}" aria-label="${isFav(c.id) ? 'Remover dos favoritos' : 'Favoritar'}" title="${isFav(c.id) ? 'Remover dos favoritos' : 'Favoritar'}">${isFav(c.id) ? '★' : '☆'}</button>`}<div style="color:var(--muted);font-size:12px">${esc(c.motivo || 'sem classificação')}${c.cliente ? ' · ' + esc(c.cliente) : ''}</div>${rowMarks(c) ? `<div class="mkrow">${rowMarks(c)}</div>` : ''}</td>
-    <td>${fmtD(c.date)}</td><td>${esc(c.agent)}</td><td>${sc(c.csat)}</td><td>${fcrTagC(c)}</td>
+    <td>${fmtD(c.date)}</td><td>${esc(c.agent)}</td><td>${scc(c)}</td><td>${fcrTagC(c)}</td>
     <td>${fmtSec(c.dur)}${c.pausas ? ` <span class="tag" title="${c.pausas} pausa(s) de 12h ou mais descontada(s)">adiada</span>` : ''}</td>
     <td>${fmtSec(c.gap)}</td><td>${fmtSec(c.first)}${c.longa ? ' <span class="tag" title="Espera longa: tempo real, fora da média">espera longa</span>' : ''}</td></tr>`).join('');
   const resta = list.length - shown;
@@ -900,6 +911,7 @@ function openDrawer(c, fila) {
   reviewQueue = fila || [];
   $('dTitle').textContent = c.cliente || 'Cliente não identificado';
   $('dTitle').style.color = c.cliente ? '' : 'var(--muted)';
+  if (c.desc) $('dTitle').insertAdjacentHTML('beforeend', '<span class="descbadge" title="A nota do CSAT desta conversa não entra nas médias">CSAT desconsiderado</span>');
   $('dMeta').textContent = `Protocolo ${c.id} · ${c.motivo || 'sem classificação'}`;
   $('dSub').textContent = `${c.agent} · ${c.canal || 'canal n/d'}`;
   const kv = (l, v) => `<div class="kv"><span>${l}</span><b>${v}</b></div>`;
@@ -911,8 +923,9 @@ function openDrawer(c, fila) {
       <div id="dNotes" class="dnotes"></div>
     </div>
     <div class="dr">
+      <div id="dDesc"></div>
       <div class="fcard"><div class="flb">Avaliação do cliente</div>
-        ${kv('Nota (CSAT, de 0 a 5)', sc(c.csat))}${kv('Avaliada em', fmtD(c.avaliado))}${kv('Cliente disse que resolveu', c.resolvido === 'sim' ? '<span class="tag yes">Sim</span>' : c.resolvido === 'nao' ? '<span class="tag no">Não</span>' : '—')}
+        ${kv('Nota (CSAT, de 0 a 5)', scc(c))}${kv('Avaliada em', fmtD(c.avaliado))}${kv('Cliente disse que resolveu', c.resolvido === 'sim' ? '<span class="tag yes">Sim</span>' : c.resolvido === 'nao' ? '<span class="tag no">Não</span>' : '—')}
         <div style="border-top:1px solid var(--line);padding-top:8px;margin-top:2px"><div style="font-size:12px;color:var(--muted);margin-bottom:3px">Comentário do cliente</div>${c.comment ? `<div style="font-size:13.5px;white-space:pre-wrap;word-break:break-word">${esc(c.comment)}</div>` : '<div style="font-size:13px;color:var(--muted)">Sem comentário.</div>'}</div></div>
       <div class="fcard"><div class="flb">Indicadores</div>
         ${kv('(FCR) Resolvido no primeiro contato?', fcrTagC(c))}${kv('1ª resposta', fmtSec(c.first) + (c.longa ? ' · espera longa' : ''))}
@@ -929,10 +942,57 @@ function openDrawer(c, fila) {
   drawerQuote = ''; MSGS = null; KEEP.set('conv', c.id);
   const ic = $('dIc'), icu = intercomUrl(c.id); ic.classList.toggle('hidden', !icu); if (icu) ic.href = icu;
   loadMessages(c);
-  drawerId = c.id; renderDrawerNotes(); dmOpen = false; renderDrawerMarks(c);
+  drawerId = c.id; renderDrawerNotes(); dmOpen = false; renderDrawerMarks(c); renderDesc(c);
   renderDrawerNav(c); $('dBody').querySelectorAll('.dl,.dr').forEach(e => { e.scrollTop = 0; });
 }
 let drawerId = null;
+/* ---------- desconsiderar a nota do CSAT: só liderança e administração marcam; o motivo também só elas leem ---------- */
+let DESCS = new Map();   // conversation_id -> { motivo, por, em }
+async function loadDescs() {
+  if (!isLid(me)) return;
+  const { data, error } = await supa.from('csat_desconsiderados').select('conversation_id,motivo,por,em');
+  if (!error) DESCS = new Map(data.map(x => [x.conversation_id, x]));
+}
+function renderDesc(c) {
+  const box = $('dDesc'); if (!box) return;
+  const lid = isLid(me) && !simulando(), d = DESCS.get(c.id);
+  if (!lid) { box.innerHTML = c.desc ? '<div class="descbar on"><b>Nota do CSAT desconsiderada.</b> Esta avaliação não entra nas suas médias.</div>' : ''; return; }
+  const lock = '<span class="dlk">só liderança e administração</span>';
+  box.innerHTML = c.desc
+    ? `<div class="descbar on"><label><input type="checkbox" id="descChk" checked> <b>Nota do CSAT desconsiderada</b> ${lock}</label><div style="font-size:12.5px;margin-top:6px">Não entra nas médias, nos rankings nem na média do time. Marcada por <b>${esc(d ? pname(d.por) : 'alguém da liderança')}</b>${d ? ' em ' + fmtD(new Date(d.em)) : ''}.${d ? '<br>Motivo: ' + esc(d.motivo) : ''}<br>Desmarque a caixa para voltar a considerar a nota.</div><div class="dmsg" id="descMsg"></div></div>`
+    : `<div class="descbar"><label><input type="checkbox" id="descChk"> Desconsiderar a nota do CSAT desta conversa ${lock}</label><div id="descForm" class="hidden"><input type="text" id="descMot" maxlength="120" placeholder="Motivo (obrigatório), ex.: cliente avaliou o produto, não o atendimento"><div class="dbtns"><button class="btn" type="button" id="descOk">Desconsiderar nota</button><button class="btn ghost" type="button" id="descNo">Cancelar</button><span class="dmsg" id="descMsg"></span></div></div></div>`;
+}
+async function descAplicar(c, ligar, motivo) {
+  const say = t => { const m = $('descMsg'); if (m) m.textContent = t; };
+  if (simulando() || !isLid(me)) return false;
+  if (ligar) {
+    const { error } = await supa.from('csat_desconsiderados').insert({ conversation_id: c.id, motivo, por: me.id });
+    if (error) { say('Não foi possível desconsiderar a nota. ' + error.message); return false; }
+    DESCS.set(c.id, { conversation_id: c.id, motivo, por: me.id, em: new Date().toISOString() });
+    c.desc = true; c.csat = null;
+  } else {
+    const { data, error } = await supa.from('csat_desconsiderados').delete().eq('conversation_id', c.id).select('conversation_id');
+    if (error || !data || !data.length) { say('Não foi possível voltar a considerar a nota.'); return false; }
+    DESCS.delete(c.id); c.desc = false; c.csat = c.csatOrig;
+  }
+  render(); renderSemana(); openDrawer(c, reviewQueue);
+  loadTeamWeekly();   // o banco recalcula a média do time ao marcar
+  return true;
+}
+$('dBody').addEventListener('change', e => {
+  if (e.target.id !== 'descChk') return;
+  const c = DATA.find(x => x.id === drawerId); if (!c) return;
+  if (c.desc) { if (e.target.checked || !confirm('Voltar a considerar a nota deste CSAT nas médias?')) { e.target.checked = true; return; } descAplicar(c, false); }
+  else { $('descForm').classList.toggle('hidden', !e.target.checked); if (e.target.checked) $('descMot').focus(); }
+});
+$('dBody').addEventListener('click', async e => {
+  const b = e.target.closest('#descOk, #descNo'); if (!b) return;
+  const c = DATA.find(x => x.id === drawerId); if (!c) return;
+  if (b.id === 'descNo') { $('descChk').checked = false; $('descForm').classList.add('hidden'); return; }
+  const motivo = $('descMot').value.trim();
+  if (motivo.length < 3) { $('descMsg').textContent = 'Escreva o motivo (pelo menos 3 letras).'; $('descMot').focus(); return; }
+  b.disabled = true; await descAplicar(c, true, motivo); b.disabled = false;
+});
 const INTERCOM_APP = 'ky1co8zo';   // ID do workspace da Allu no Intercom (o código depois de /inbox/ no endereço do Intercom)
 const intercomUrl = id => INTERCOM_APP ? `https://app.intercom.com/a/inbox/${INTERCOM_APP}/inbox/conversation/${encodeURIComponent(id)}` : '';
 const cod = n => 'AN-' + String(n.codigo || 0).padStart(4, '0');
@@ -1171,7 +1231,7 @@ function rankItems(L, key, f, o) {
     .map(x => ({ label: (o.short ? shortName(x.k) : x.k) + (o.flag && x.g.length < o.flag ? ' · poucos dados' : ''), value: x.v, n: x.g.length, g: x.g, tip: `${x.k}: ${o.fmt(x.v)} · ${x.g.length} conversa(s)` }));
 }
 const shortName = n => { const p = String(n).trim().split(/\s+/); return p.length > 2 ? p[0] + ' ' + p[p.length - 1] : n; };
-const csatAvg = g => g.length ? g.reduce((s, c) => s + c.csat, 0) / g.length : null;
+const csatAvg = g => avg(g.map(c => c.csat));
 const fcrPct = g => { const k = g.filter(fcrVal); return k.length ? k.filter(c => fcrVal(c) === 'sim').length / k.length * 100 : null; };
 const EXPANDED = new Set();
 const rankCard = (title, sub, items, o) => {
@@ -1303,34 +1363,35 @@ function renderDados() {
   DRILL = [];
   $('dCount').textContent = `${L.length} conversa(s) no período`;
   const fcrOk = L.filter(c => fcrVal(c));
+  const Lc = L.filter(c => c.csat != null);   // só as notas que contam (sem as desconsideradas)
   const tiles = [
     ['Conversas', L.length, L],
-    ['CSAT médio', L.length ? csatAvg(L).toFixed(2) : '—', L],
-    ['Notas 4 e 5 (satisfeitos)', L.length ? Math.round(L.filter(c => c.csat >= 4).length / L.length * 100) + '%' : '—', L.filter(c => c.csat >= 4)],
+    ['CSAT médio', Lc.length ? csatAvg(Lc).toFixed(2) : '—', Lc],
+    ['Notas 4 e 5 (satisfeitos)', Lc.length ? Math.round(Lc.filter(c => c.csat >= 4).length / Lc.length * 100) + '%' : '—', Lc.filter(c => c.csat >= 4)],
     ['(FCR) Resolvido no primeiro contato? (inclui parciais)', fcrOk.length ? Math.round(fcrPct(L)) + '%' : '—', fcrOk]
   ];
   $('dTiles').innerHTML = tiles.map(([l, v, g]) => `<div class="kpi"${g.length ? ' tabindex="0"' + drillAttr(g) : ''}><div class="v">${v}</div><div class="l">${l}</div></div>`).join('');
 
   const cards = [], extras = [];
-  cards.push(seriesCard(`CSAT médio por ${u}`, `Nota de 0 a 5, agrupada por ${u} de abertura da conversa`, weeklySeries(L, csatAvg, { fmt: v => v.toFixed(2) }), { fmt: v => v.toFixed(2), fmtTick: v => fmtN(v), max: 5, col: 'CSAT médio', labelAll: true }));
-  if (isLid(viewAs ? simPerson() : me)) extras.push(seriesCard(`Conversas avaliadas por ${u}`,`Quantas conversas com CSAT foram abertas em cada ${u}`, weeklySeries(L, g => g.length, { fmt: v => String(v) }), { fmt: v => String(Math.round(v)), col: 'Conversas' }));
+  cards.push(seriesCard(`CSAT médio por ${u}`, `Nota de 0 a 5, agrupada por ${u} de abertura da conversa`, weeklySeries(Lc, csatAvg, { fmt: v => v.toFixed(2) }), { fmt: v => v.toFixed(2), fmtTick: v => fmtN(v), max: 5, col: 'CSAT médio', labelAll: true }));
+  if (isLid(viewAs ? simPerson() : me)) extras.push(seriesCard(`Conversas avaliadas por ${u}`,`Quantas conversas com CSAT foram abertas em cada ${u}`, weeklySeries(Lc, g => g.length, { fmt: v => String(v) }), { fmt: v => String(Math.round(v)), col: 'Conversas' }));
 
-  const dist = [1, 2, 3, 4, 5].map(n => { const k = L.filter(c => c.csat === n).length; return { label: 'Nota ' + n, value: k, n: k, g: L.filter(c => c.csat === n), tip: `Nota ${n}: ${k} conversa(s) · ${L.length ? Math.round(k / L.length * 100) : 0}%` }; });
-  cards.push(vcard('Como os clientes avaliaram', 'Número de conversas em cada nota de CSAT', colChart(dist, { fmt: v => String(Math.round(v)) }), ['Nota', 'Conversas', '% do total'], dist.map(d => [d.label, d.n, (L.length ? Math.round(d.n / L.length * 100) : 0) + '%'])));
+  const dist = [1, 2, 3, 4, 5].map(n => { const k = Lc.filter(c => c.csat === n).length; return { label: 'Nota ' + n, value: k, n: k, g: Lc.filter(c => c.csat === n), tip: `Nota ${n}: ${k} conversa(s) · ${Lc.length ? Math.round(k / Lc.length * 100) : 0}%` }; });
+  cards.push(vcard('Como os clientes avaliaram', 'Número de conversas em cada nota de CSAT. Notas desconsideradas pela liderança não entram', colChart(dist, { fmt: v => String(Math.round(v)) }), ['Nota', 'Conversas', '% do total'], dist.map(d => [d.label, d.n, (Lc.length ? Math.round(d.n / Lc.length * 100) : 0) + '%'])));
 
 
   const porAtendente = seesAllNow() && !$('dAgent').value;
   if (porAtendente) {
-    cards.push(rankCard('CSAT médio por atendente', 'Só quem tem 3 conversas ou mais no período', rankItems(L, c => c.agent, csatAvg, { fmt: v => v.toFixed(2), min: 3, short: true }), { fmt: v => v.toFixed(2), max: 5, col: 'CSAT médio' }));
+    cards.push(rankCard('CSAT médio por atendente', 'Só quem tem 3 conversas ou mais no período', rankItems(Lc, c => c.agent, csatAvg, { fmt: v => v.toFixed(2), min: 3, short: true }), { fmt: v => v.toFixed(2), max: 5, col: 'CSAT médio' }));
     cards.push(rankCard('(FCR) Resolvido no primeiro contato, por atendente', 'Só quem tem 3 conversas ou mais com essa resposta conhecida no período', rankItems(L.filter(fcrVal), c => c.agent, fcrPct, { fmt: v => Math.round(v) + '%', min: 3, short: true }), { fmt: v => Math.round(v) + '%', max: 100, col: '% sim' }));
   }
   if (isLid(viewAs ? simPerson() : me)) extras.push(rankCard('Principais motivos','Conversas por motivo classificado (os 8 maiores)', rankItems(L, c => c.motivo || 'sem classificação', g => g.length, { fmt: v => String(v) }), { fmt: v => String(Math.round(v)), col: 'Conversas', top: 8, key: 'motivos' }));
   /* por assunto (motivo classificado): do que mais precisa de atenção para o que menos precisa; quem tem menos de 3 conversas vem marcado */
   const sem = c => c.motivo || 'sem classificação', ass = { flag: 3 };
   const resolPct = g => { const k = g.filter(c => c.resolvido === 'sim' || c.resolvido === 'nao'); return k.length ? k.filter(c => c.resolvido === 'sim').length / k.length * 100 : null; };
-  cards.push(rankCard('CSAT por assunto', 'Média da nota (0 a 5) por assunto, da menor para a maior, para ver onde focar. Assuntos com menos de 3 conversas vêm marcados como "poucos dados"', rankItems(L, sem, csatAvg, { fmt: v => v.toFixed(2), asc: true, ...ass }), { fmt: v => v.toFixed(2), max: 5, col: 'CSAT médio', key: 'ass-csat' }));
+  cards.push(rankCard('CSAT por assunto', 'Média da nota (0 a 5) por assunto, da menor para a maior, para ver onde focar. Assuntos com menos de 3 conversas vêm marcados como "poucos dados"', rankItems(Lc, sem, csatAvg, { fmt: v => v.toFixed(2), asc: true, ...ass }), { fmt: v => v.toFixed(2), max: 5, col: 'CSAT médio', key: 'ass-csat' }));
   cards.push(rankCard('Resolução do cliente por assunto', 'Porcentagem de clientes que disseram, na avaliação, que o problema foi resolvido. Da menor para a maior. Conta só quem respondeu sim ou não', rankItems(L.filter(c => c.resolvido === 'sim' || c.resolvido === 'nao'), sem, resolPct, { fmt: v => Math.round(v) + '%', asc: true, ...ass }), { fmt: v => Math.round(v) + '%', max: 100, col: '% resolvido', key: 'ass-resol' }));
-  const porFcr = [['(FCR) Sim no 1' + String.fromCharCode(186) + ' contato', L.filter(c => fcrVal(c) === 'sim')], ['(FCR) Não no 1' + String.fromCharCode(186) + ' contato', L.filter(c => fcrVal(c) === 'nao')]].filter(([, g]) => g.length)
+  const porFcr = [['(FCR) Sim no 1' + String.fromCharCode(186) + ' contato', Lc.filter(c => fcrVal(c) === 'sim')], ['(FCR) Não no 1' + String.fromCharCode(186) + ' contato', Lc.filter(c => fcrVal(c) === 'nao')]].filter(([, g]) => g.length)
     .map(([k, g]) => ({ label: k, value: csatAvg(g), n: g.length, g, tip: `${k}: CSAT médio ${csatAvg(g).toFixed(2)} · ${g.length} conversa(s)` }));
   if (isLid(viewAs ? simPerson() : me)) extras.push(rankCard('A nota muda quando o cliente volta?','CSAT médio de quem resolveu no primeiro contato (FCR) e de quem voltou pelo mesmo motivo', porFcr, { fmt: v => v.toFixed(2), max: 5, col: 'CSAT médio' }));
   $('dCharts').innerHTML = cards.concat(extras).join('');
@@ -1350,7 +1411,7 @@ function openDrill(el) {
   $('drillSub').textContent = `${sub} · ${list.length} conversa(s) nesta lista`;
   $('drillList').innerHTML = list.map(c => `<button type="button" class="drow" data-id="${esc(c.id)}">
     <span class="dmain"><b>${esc(c.cliente || c.id)}</b><small>${fmtD(c.date)} · ${esc(c.agent)} · ${esc(c.motivo || 'sem classificação')}</small><small>Protocolo ${esc(c.id)}</small></span>
-    <span class="dside"><span>CSAT ${sc(c.csat)}</span><span>(FCR) Resolvido no 1º? ${fcrTagC(c)}</span></span></button>`).join('');
+    <span class="dside"><span>CSAT ${scc(c)}</span><span>(FCR) Resolvido no 1º? ${fcrTagC(c)}</span></span></button>`).join('');
   $('drill').classList.add('open'); $('drillList').scrollTop = 0; $('drillClose').focus();
 }
 function closeDrill() { $('drill').classList.remove('open'); $('drillList').innerHTML = ''; drillFrom = null; drillSeq++; }
@@ -1546,7 +1607,8 @@ function renderKanban() {
   const a = actor(), lid = isLid(a), criar = lid && !bloq();
   const pessoas = lid ? [...NPEOPLE.values()].filter(p => p.ativo && (p.perfil === 'atendente' || CARDS.some(c => c.para_id === p.id))).sort((x, y) => x.nome.localeCompare(y.nome, 'pt-BR')) : [{ id: a.id, nome: a.nome }];
   if (!pessoas.some(p => p.id === kbWho)) kbWho = ((lid ? pessoas.find(p => CARDS.some(c => c.para_id === p.id)) || pessoas[0] : pessoas[0]) || {}).id || null;
-  const L = CARDS.filter(c => c.para_id === kbWho), pode = !bloq() && lid;   // atendente só acompanha
+  const L = CARDS.filter(c => c.para_id === kbWho), pode = !bloq() && lid;   // liderança move para qualquer etapa
+  const comeca = n => !bloq() && !lid && n.para_id === a.id && n.status === 'para_trabalhar';   // atendente só leva o próprio cartão para "Trabalhando"
   const ev = L.filter(n => n.status === 'evolui').length;
   const sel = lid ? `<label for="kbWho" style="font-size:13px;color:var(--muted)">Quadro de</label> <select id="kbWho" style="width:auto">${pessoas.map(p => `<option value="${p.id}" ${p.id === kbWho ? 'selected' : ''}>${esc(p.id === a.id && !simulando() ? p.nome + ' (você)' : p.nome)}</option>`).join('')}</select>` : '<b style="font-size:14px">Seu quadro de desenvolvimento</b>';
   const form = criar ? `<div class="comp" id="kbForm" style="margin-top:12px"><div class="cgrid">
@@ -1557,20 +1619,22 @@ function renderKanban() {
   const col = ([k, l]) => {
     const C = L.filter(n => n.status === k), i = KB_COLS.findIndex(c => c[0] === k);
     return `<div class="kcol" data-k="${k}"><div class="kch"><span>${l}</span><span>${C.length}</span></div>${k === 'trabalhando' && C.length > KB_LIM ? `<div class="kwip">Mais de ${KB_LIM} ao mesmo tempo. Foque em poucos.</div>` : ''}` +
-      C.map(n => `<div class="kcard" ${pode ? 'draggable="true"' : ''} data-id="${n.id}"><div class="nmeta"><b>${esc(pname(n.criado_por))}</b><span class="cod">${kcod(n)}</span><span class="when">${hora(new Date(n.criado_em))}</span></div><p style="font-weight:600;margin:6px 0 2px">${esc(n.titulo)}</p>${n.descricao ? `<p style="white-space:pre-wrap;word-break:break-word">${esc(n.descricao)}</p>` : ''}
-        ${pode ? `<div class="kmv">${i > 0 ? `<button data-kbm="${n.id}" data-to="${KB_COLS[i - 1][0]}" type="button">← Voltar</button>` : ''}${i < 2 ? `<button data-kbm="${n.id}" data-to="${KB_COLS[i + 1][0]}" type="button">${i === 0 ? 'Começar' : 'Evoluí'} →</button>` : ''}${criar ? `<button class="lnk" data-kbdel="${n.id}" type="button" style="margin-left:auto">Excluir</button>` : ''}</div>` : ''}</div>`).join('') +
+      C.map(n => `<div class="kcard" ${pode || comeca(n) ? 'draggable="true"' : ''} data-id="${n.id}"><div class="nmeta"><b>${esc(pname(n.criado_por))}</b><span class="cod">${kcod(n)}</span><span class="when">${hora(new Date(n.criado_em))}</span></div><p style="font-weight:600;margin:6px 0 2px">${esc(n.titulo)}</p>${n.descricao ? `<p style="white-space:pre-wrap;word-break:break-word">${esc(n.descricao)}</p>` : ''}
+        ${pode ? `<div class="kmv">${i > 0 ? `<button data-kbm="${n.id}" data-to="${KB_COLS[i - 1][0]}" type="button">← Voltar</button>` : ''}${i < 2 ? `<button data-kbm="${n.id}" data-to="${KB_COLS[i + 1][0]}" type="button">${i === 0 ? 'Começar' : 'Evoluí'} →</button>` : ''}${criar ? `<button class="lnk" data-kbdel="${n.id}" type="button" style="margin-left:auto">Excluir</button>` : ''}</div>` : comeca(n) ? `<div class="kmv"><button data-kbm="${n.id}" data-to="trabalhando" type="button">Começar →</button></div>` : ''}</div>`).join('') +
       (C.length ? '' : `<div class="note" style="padding:8px 4px">${pode ? 'Arraste um cartão para cá.' : 'Nenhum cartão aqui.'}</div>`) + '</div>';
   };
   $('nList').innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div style="display:flex;gap:8px;align-items:center">${sel}</div>${L.length ? `<div style="min-width:180px;max-width:320px;flex:1"><div class="note" style="margin:0 0 4px">${ev} de ${L.length} já evoluídos</div><div style="height:6px;border-radius:3px;background:rgba(35,36,42,.08);overflow:hidden"><i style="display:block;height:100%;width:${Math.round(ev / L.length * 100)}%;background:var(--good)"></i></div></div>` : ''}</div>${form}
     ${L.length ? '' : `<div class="vempty" style="margin-top:12px">${lid ? 'Ainda não há cartões para esta pessoa. Adicione o primeiro acima.' : 'Quando a liderança adicionar um cartão para você, ele aparece aqui para você acompanhar. Você é avisada pelo sino a cada novidade.'}</div>`}
     <div class="kb">${KB_COLS.map(col).join('')}</div>
-    <p class="note" style="margin-top:12px">${pode ? 'Arraste os cartões ou use os botões para mudar a etapa. A pessoa dona do quadro é avisada pelo sino.' : 'Este quadro é só para acompanhamento: a liderança adiciona os cartões e muda as etapas, e você é avisada pelo sino.'}${lid ? ' Os cartões do quadro não têm ligação com as anotações das conversas.' : ''}</p>`;
+    <p class="note" style="margin-top:12px">${pode ? 'Arraste os cartões ou use os botões para mudar a etapa. A pessoa dona do quadro é avisada pelo sino.' : 'Quando começar um item, arraste o cartão para "Trabalhando" ou use o botão Começar. A liderança adiciona os cartões e marca como "Evoluí", e você é avisada pelo sino.'}${lid ? ' Os cartões do quadro não têm ligação com as anotações das conversas.' : ''}</p>`;
 }
+const kbPode = (n, to) => n.status !== to && (isLid(actor()) || (n.para_id === actor().id && n.status === 'para_trabalhar' && to === 'trabalhando'));
 async function kbMove(id, to) {
   if (bloq()) return;
-  const n = CARDS.find(x => x.id === id); if (!n || !isLid(actor()) || n.status === to) return;
-  const { error } = await supa.from('quadro_cartoes').update({ status: to }).eq('id', id);
-  if (error) { alert('Não foi possível mover o cartão.'); return; }
+  const n = CARDS.find(x => x.id === id); if (!n || !kbPode(n, to)) return;
+  /* a atendente move pela função do banco, que só aceita "Para trabalhar" -> "Trabalhando" no próprio cartão */
+  const { error } = !isLid(actor()) && !ghost() ? await supa.rpc('comecar_cartao', { cartao: id }) : await supa.from('quadro_cartoes').update({ status: to }).eq('id', id);
+  if (error){ alert('Não foi possível mover o cartão.'); return; }
   n.status = to; CARDSIG = CARDS.map(c => c.id + c.status + c.titulo + (c.descricao || '')).join('|'); renderNotes();
 }
 async function kbAdd() {
@@ -1591,7 +1655,7 @@ $('nList').addEventListener('click', e => { const b = e.target.closest('[data-kb
 $('nList').addEventListener('change', e => { if (e.target.id === 'kbWho') { kbWho = e.target.value; renderNotes(); } });
 $('nList').addEventListener('dragstart', e => { const c = e.target.closest('.kcard'); if (c) { kbDrag = c.dataset.id; c.classList.add('drag'); } });
 $('nList').addEventListener('dragend', () => { kbDrag = null; if (nview === 'quadro') renderNotes(); });
-$('nList').addEventListener('dragover', e => { const c = e.target.closest('.kcol'); if (c && kbDrag) { e.preventDefault(); c.classList.add('over'); } });
+$('nList').addEventListener('dragover', e => { const c = e.target.closest('.kcol'), n = CARDS.find(x => x.id === kbDrag); if (c && n && kbPode(n, c.dataset.k)) { e.preventDefault();c.classList.add('over'); } });
 $('nList').addEventListener('dragleave', e => { const c = e.target.closest('.kcol'); if (c) c.classList.remove('over'); });
 $('nList').addEventListener('drop', e => { const c = e.target.closest('.kcol'); if (c && kbDrag) { e.preventDefault(); kbMove(kbDrag, c.dataset.k); } });
 
@@ -1972,7 +2036,7 @@ const inR = (L, a, b) => L.filter(c => c.date >= a && c.date < b);
 function swBase() { let L = scope().filter(c => daFila(c, $('swFila').value)); if (seesAllNow() && $('swAgent').value) L = L.filter(c => c.agent === $('swAgent').value); return L; }
 function swStats(L) {
   const k = L.filter(fcrVal), parc = k.filter(c => c.fcr === 'em_apuracao').length;
-  return { n: L.length, csat: L.length ? avg(L.map(c => c.csat)) : null, fcr: k.length ? k.filter(c => fcrVal(c) === 'sim').length / k.length * 100 : null,
+  return { n: L.length, nc: L.filter(c => c.csat != null).length, csat: avg(L.map(c => c.csat)), fcr: k.length ? k.filter(c => fcrVal(c) === 'sim').length / k.length * 100 : null,
     parcial: L.filter(c => c.fcr === 'em_apuracao' && c.fcrParcial).length, share: k.length ? parc / k.length : 0, resp: median(L.filter(c => !c.longa).map(c => c.first)),
     tmr: mediaDe(L.map(c => c.gap)), tma: mediaDe(L.map(c => c.dur)), tmpr: mediaDe(L.filter(c => !c.longa).map(c => c.first)) };
 }
@@ -2000,7 +2064,7 @@ const dlt = (v, b, low, un) => {
 };
 const swDefaultDay = (L, mon) => {
   let best = null;
-  for (let i = 0; i < 7; i++) { const d = addDays(mon, i), g = L.filter(c => sameDay(c.date, d)); if (g.length && (!best || avg(g.map(c => c.csat)) < best.v)) best = { d, v: avg(g.map(c => c.csat)) }; }
+  for (let i = 0; i < 7; i++) { const d = addDays(mon, i), g = L.filter(c => sameDay(c.date, d)), v = avg(g.map(c => c.csat)); if (v != null && (!best || v < best.v)) best = { d, v }; }
   return best ? best.d : mon;
 };
 const avatarByName = nome => { const p = [...NPEOPLE.values()].find(x => x.nome.trim().toLowerCase() === String(nome).trim().toLowerCase()); return p ? avatarHtml(p.id, p.nome) : esc(ini(nome)); };
@@ -2008,14 +2072,14 @@ const avatarByName = nome => { const p = [...NPEOPLE.values()].find(x => x.nome.
 function swReview(L) {
   return L.map(c => {
     const why = [];
-    if (c.csat <= 2) why.push('nota ' + c.csat);
+    if (c.csat != null && c.csat <= 2) why.push('nota ' + c.csat);
     if (fcrVal(c) === 'nao') why.push(c.fcr === 'nao' ? 'cliente voltou pelo mesmo motivo' : 'cliente já voltou (parcial)');
     if (c.longa) why.push('espera longa pela 1ª resposta');
     return { c, why };
-  }).filter(x => x.why.length).sort((a, b) => a.c.csat - b.c.csat || b.c.date - a.c.date);
+  }).filter(x => x.why.length).sort((a, b) => (a.c.csat ?? 9) - (b.c.csat ?? 9) || b.c.date - a.c.date);
 }
 function worstMotivo(L, min) {
-  const m = new Map(); L.forEach(c => { const k = c.motivo || 'sem classificação'; (m.get(k) || m.set(k, []).get(k)).push(c); });
+  const m = new Map(); L.filter(c => c.csat != null).forEach(c => { const k = c.motivo || 'sem classificação'; (m.get(k) || m.set(k, []).get(k)).push(c); });
   const r = [...m.entries()].filter(([, g]) => g.length >= min).map(([k, g]) => ({ k, n: g.length, v: avg(g.map(c => c.csat)) })).sort((a, b) => a.v - b.v);
   return r[0] || null;
 }
@@ -2060,7 +2124,7 @@ function renderSemana() {
   const gerais = `<div class="kpi"><div class="v">${tCur.n ? tCur.n.toLocaleString('pt-BR') : '—'}</div><div class="l">Atendimentos gerais (com e sem CSAT)</div>` +
     (dif == null || !tCur.n ? `<div class="kd eq">${modoDia ? 'no dia' : fechada ? 'na semana' : 'até hoje'}</div>` : `<div class="kd eq">${dif === 0 ? 'igual a' : (dif > 0 ? '▲ ' : '▼ ') + Math.abs(dif).toLocaleString('pt-BR') + ' vs'} ${refLabel}</div>`) + '</div>';
   $('swTiles').innerHTML = [
-    swTile('CSAT / conversas avaliadas', cur.csat, v => `${v.toFixed(2)} / ${cur.n}`, ref ? ref.csat : null, false, '', refLabel, modoDia ? 'no dia' : fechada ? 'na semana' : 'até hoje'),
+    swTile('CSAT / conversas avaliadas', cur.csat, v => `${v.toFixed(2)} / ${cur.nc}`, ref ? ref.csat : null, false, '', refLabel, modoDia ? 'no dia' : fechada ? 'na semana' : 'até hoje'),
     swTile(fcrParc ? '(FCR) Resolvido no primeiro contato? (parcial)' : '(FCR) Resolvido no primeiro contato?', cur.fcr, v => Math.round(v) + '%', fcrComp && ref ? ref.fcr : null, false, 'pp', refLabel,
       fcrParc ? `${Math.round(cur.share * 100)}% das conversas ainda dentro dos 7 dias` : (cur.parcial ? `${cur.parcial} parcial(is)` : ''),
       cur.fcr != null && ref && !fcrComp ? 'sem comparação: a janela de 7 dias ainda não fechou' : ''),
@@ -2084,7 +2148,7 @@ function renderSemana() {
         if (outros.length > 1) { const mn = Math.min(...outros.map(z => z.v)), mx = Math.max(...outros.map(z => z.v)); if (cur.csat === mn) I.push(['bad', 'Foi o pior dia da semana. Vale ver o que aconteceu.']); else if (cur.csat === mx) I.push(['good', 'Foi o melhor dia da semana.']); }
       } else if (cmp === 'team' && !equipe) I.push([x >= 0 ? 'good' : 'bad', x === 0 ? `${quem} está igual à média do time.` : `${quem} está ${a} ${x > 0 ? 'acima' : 'abaixo'} da média do time (${ref.csat.toFixed(1)} → ${cur.csat.toFixed(1)}).`]);
       else I.push([x >= 0 ? 'good' : 'bad', x === 0 ? `${quem} ficou igual ao da semana anterior.` : `${quem} ${x > 0 ? 'subiu' : 'caiu'} ${a} em relação à semana anterior (${ref.csat.toFixed(1)} → ${cur.csat.toFixed(1)}).`]);
-    } else I.push(['info', `${quem} foi ${cur.csat.toFixed(1)}. Não há ${modoDia ? 'outros dias' : 'semana anterior'} para comparar.`]);
+    } else if (cur.csat != null) I.push(['info', `${quem} foi ${cur.csat.toFixed(1)}. Não há ${modoDia ? 'outros dias' : 'semana anterior'} para comparar.`]);
     if (!modoDia && fcrComp && ref.fcr != null && cur.fcr != null && Math.abs(cur.fcr - ref.fcr) >= 5) I.push([cur.fcr > ref.fcr ? 'good' : 'bad', `O (FCR) resolvido no primeiro contato ${cur.fcr > ref.fcr ? 'subiu' : 'caiu'} ${fmtN(Math.abs(cur.fcr - ref.fcr))} pontos percentuais (${Math.round(ref.fcr)}% → ${Math.round(cur.fcr)}%) em relação ${cmp === 'team' && !equipe ? 'ao time' : 'à semana anterior'}.`]);
     const wm = worstMotivo(L, modoDia ? 2 : 3);
     I.push(wm ? ['warn', `O motivo com a pior nota foi <b>${esc(wm.k)}</b>: média ${wm.v.toFixed(1)} em ${wm.n} conversas. É por onde vale começar.`] : ['info', 'Poucas conversas por motivo para comparar.']);
@@ -2097,7 +2161,7 @@ function renderSemana() {
     const prevL = modoDia ? [] : inR(base, addDays(mon, -7), mon);
     const rows = [...new Set(L.map(c => c.agent))].map(n => { const a = L.filter(c => c.agent === n), p = prevL.filter(c => c.agent === n); return { n, s: swStats(a), ps: p.length ? swStats(p) : null }; }).sort((x, y) => (x.s.csat ?? 9) - (y.s.csat ?? 9));
     if (!modoDia) {
-      const mv = rows.filter(r => r.s.n >= 3 && r.ps && r.ps.n >= 3).map(r => ({ n: r.n, d: r.s.csat - r.ps.csat })).sort((a, b) => b.d - a.d);
+      const mv = rows.filter(r => r.s.nc >= 3 && r.ps && r.ps.nc >= 3).map(r => ({ n: r.n, d: r.s.csat - r.ps.csat })).sort((a, b) => b.d - a.d);
       if (mv.length >= 2) I.splice(1, 0, ['info', `Quem mais subiu: <b>${esc(mv[0].n)}</b> (${mv[0].d >= 0 ? '+' : '−'}${Math.abs(mv[0].d).toFixed(2)}). Quem mais caiu: <b>${esc(mv[mv.length - 1].n)}</b> (${mv[mv.length - 1].d >= 0 ? '+' : '−'}${Math.abs(mv[mv.length - 1].d).toFixed(2)}).`]);
     }
     const cel = (v, d) => `<td><div class="tv">${v}</div>${d}</td>`, sem = '<span class="tdl eq">—</span>';
@@ -2120,7 +2184,7 @@ function renderSemana() {
   const rv0 = swReview(L), feitas = rv0.filter(x => jaRevisou(x.c.id)).length, rv = swHideRev ? rv0.filter(x => !jaRevisou(x.c.id)) : rv0, mostra = swAllRev ? rv : rv.slice(0, 6);
   swQueue = rv.map(x => x.c.id);
   $('swRev').innerHTML = `<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap"><div><h3>Conversas para revisar</h3><div class="sub">Nota 1 e 2 primeiro. Entram também clientes que voltaram pelo mesmo motivo e esperas longas${rv0.length ? ` · <b>${feitas} de ${rv0.length} revisadas</b>` : ''}</div></div>${rv0.length ? `<label class="chk"><input type="checkbox" id="swHideRev" ${swHideRev ? 'checked' : ''}> Ocultar revisadas</label>` : ''}</div>` +
-    (rv.length ? mostra.map(({ c, why }) => `<div class="revrow"><div>${sc(c.csat)} <b style="font-weight:600;margin-left:6px">${esc(c.motivo || 'sem classificação')}</b>${c.cliente ? ` <span style="color:var(--muted)">· cliente ${esc(c.cliente)}</span>` : ''}${equipe ? ` <span style="color:var(--muted)">· ${esc(shortName(c.agent))}</span>` : ''} <span style="color:var(--muted)">· ${esc(why.join(', '))} · ${ddmm(c.date)}</span>${marks(c) ? `<div class="mkrow">${marks(c)}</div>` : ''}</div><button class="btn ghost" type="button" data-open="${esc(c.id)}" style="padding:6px 14px">Abrir e anotar</button></div>`).join('') +
+    (rv.length ? mostra.map(({ c, why }) => `<div class="revrow"><div>${scc(c)} <b style="font-weight:600;margin-left:6px">${esc(c.motivo || 'sem classificação')}</b>${c.cliente ? ` <span style="color:var(--muted)">· cliente ${esc(c.cliente)}</span>` : ''}${equipe ? ` <span style="color:var(--muted)">· ${esc(shortName(c.agent))}</span>` : ''} <span style="color:var(--muted)">· ${esc(why.join(', '))} · ${ddmm(c.date)}</span>${marks(c) ? `<div class="mkrow">${marks(c)}</div>` : ''}</div><button class="btn ghost" type="button" data-open="${esc(c.id)}" style="padding:6px 14px">Abrir e anotar</button></div>`).join('') +
       (rv.length > 6 ? `<div style="padding-top:10px"><button class="lnk" type="button" data-allrev="1" style="background:none;border:0;color:var(--muted);text-decoration:underline;cursor:pointer;padding:0;font-size:12px">${swAllRev ? 'Ver só as 6 primeiras' : `Ver todas (${rv.length})`}</button></div>` : '')
       : `<div class="vempty">${rv0.length ? 'Tudo revisado. Bom trabalho!' : 'Nada para revisar neste período.'}</div>`);
 
