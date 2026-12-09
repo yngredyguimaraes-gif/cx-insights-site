@@ -102,13 +102,26 @@
   .score{display:inline-block;min-width:28px;text-align:center;border-radius:999px;padding:2px 8px;font-weight:700;color:#fff}
   .s5,.s4{background:var(--good)} .s3{background:var(--warn)} .s2,.s1{background:var(--bad)}
   .score.sx{background:var(--line);color:var(--muted);text-decoration:line-through}
-  .descbar{border:1px solid var(--line);border-radius:14px;padding:10px 14px;margin:0 0 12px;background:var(--card)}
-  .descbar.on{border-color:var(--warn);background:rgba(217,154,0,.10)}
-  .descbar label{display:flex;gap:8px;align-items:center;font-size:13.5px;cursor:pointer}
-  .descbar .dlk{margin-left:auto;font-size:11.5px;color:var(--muted)}
-  .descbar input[type=text]{width:100%;margin-top:8px}
-  .descbar .dbtns{display:flex;gap:8px;align-items:center;margin-top:8px}
-  .descbar .dmsg{font-size:12px;color:var(--bad)}
+  .dfoot{display:flex;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid var(--line);margin-top:12px;padding-top:10px;font-size:12px;color:var(--muted)}
+  .dpd input{width:100%;margin-top:8px}
+  .dbtns{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}
+  .dmsg{font-size:12px;color:var(--bad)}
+  .dav{background:rgba(217,154,0,.10);border:1px solid var(--warn);border-radius:10px;padding:8px 10px;font-size:12px;line-height:1.5;margin-top:12px}
+  .dav a{text-decoration:underline;cursor:pointer}
+  .avtop{display:flex;align-items:center;gap:12px}
+  .big{width:52px;height:52px;border-radius:50%;color:#fff;font-size:24px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none}
+  .big.sx{background:var(--line);color:var(--muted);text-decoration:line-through}
+  .avtop .tl{font-size:15px;font-weight:600}.avtop .ts{font-size:12px;color:var(--muted);margin-top:1px}
+  .chips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+  .chp{background:var(--bg);border-radius:10px;padding:8px 10px}
+  .chp small{display:block;font-size:11px;color:var(--muted);line-height:1.3;margin-bottom:3px}
+  .chp b{font-size:14px}.chp .ok{color:var(--good)}.chp .no{color:var(--bad)}
+  .cmt{font-size:13px;border-top:1px solid var(--line);margin-top:12px;padding-top:10px;white-space:pre-wrap;word-break:break-word}
+  .cmt.vz{color:var(--muted)}.cmt small{display:block;font-size:11.5px;color:var(--muted);margin-bottom:2px}
+  .tm{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center}
+  .tm>div{padding:2px 4px}.tm>div+div{border-left:1px solid var(--line)}
+  .tm b{display:block;font-size:15px}.tm small{display:block;font-size:11px;color:var(--muted);line-height:1.3;margin-top:2px}
+  .dmbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
   .descbadge{display:inline-block;font-size:11.5px;font-weight:600;color:var(--warn);border:1px solid var(--warn);border-radius:999px;padding:1px 8px;margin-left:8px;vertical-align:2px}
   .tag{font-size:12px;padding:2px 8px;border-radius:99px;border:1px solid var(--line);white-space:nowrap}
   .tag.yes{color:var(--good);border-color:var(--good)} .tag.no{color:var(--bad);border-color:var(--bad)}
@@ -906,9 +919,17 @@ $('clear').onclick = () => { FILTERS.forEach(id => $(id).value = ''); selTags.cl
 
 /* ---------- 4) CONVERSA + CSAT ---------- */
 $('rows').addEventListener('click', e => { const f = e.target.closest('[data-fav]'); if (f) { toggleFav(f.dataset.fav); return; } const tr = e.target.closest('tr'); if (tr) openDrawer(DATA.find(c => c.id === tr.dataset.id)); });
+/* abertura e encerramento numa linha: "07/12 12:17 → 15:06" (com a data de novo só se mudar de dia) */
+const periodoConv = c => {
+  const dm = d => d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }), hm = d => d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  if (!c.date) return '—';
+  return `${dm(c.date)} ${hm(c.date)} → ` + (!c.fim ? '—' : dm(c.fim) === dm(c.date) ? hm(c.fim) : `${dm(c.fim)} ${hm(c.fim)}`);
+};
+let descAsk = false;
 function openDrawer(c, fila) {
   if (!c) return;
   reviewQueue = fila || [];
+  descAsk = false; dmEdit = false;
   $('dTitle').textContent = c.cliente || 'Cliente não identificado';
   $('dTitle').style.color = c.cliente ? '' : 'var(--muted)';
   if (c.desc) $('dTitle').insertAdjacentHTML('beforeend', '<span class="descbadge" title="A nota do CSAT desta conversa não entra nas médias">CSAT desconsiderado</span>');
@@ -923,17 +944,16 @@ function openDrawer(c, fila) {
       <div id="dNotes" class="dnotes"></div>
     </div>
     <div class="dr">
-      <div id="dDesc"></div>
       <div class="fcard"><div class="flb">Avaliação do cliente</div>
-        ${kv('Nota (CSAT, de 0 a 5)', scc(c))}${kv('Avaliada em', fmtD(c.avaliado))}${kv('Cliente disse que resolveu', c.resolvido === 'sim' ? '<span class="tag yes">Sim</span>' : c.resolvido === 'nao' ? '<span class="tag no">Não</span>' : '—')}
-        <div style="border-top:1px solid var(--line);padding-top:8px;margin-top:2px"><div style="font-size:12px;color:var(--muted);margin-bottom:3px">Comentário do cliente</div>${c.comment ? `<div style="font-size:13.5px;white-space:pre-wrap;word-break:break-word">${esc(c.comment)}</div>` : '<div style="font-size:13px;color:var(--muted)">Sem comentário.</div>'}</div></div>
-      <div class="fcard"><div class="flb">Indicadores</div>
-        ${kv('(FCR) Resolvido no primeiro contato?', fcrTagC(c))}${kv('1ª resposta', fmtSec(c.first) + (c.longa ? ' · espera longa' : ''))}
-        ${kv('Atendimento', fmtSec(c.dur))}${kv('Entre respostas (média)', c.gap == null ? '<span style="font-weight:400;color:var(--muted);font-size:12px">sem resposta a medir</span>' : fmtSec(c.gap))}
-        ${c.pausas ? `<div style="font-size:11.5px;color:var(--muted);margin-top:6px">${c.pausas} pausa(s) de 12h ou mais descontada(s) do tempo de atendimento (estimado).</div>` : ''}</div>
+        <div class="avtop"><div class="big ${c.desc ? 'sx' : 's' + c.csat}">${c.desc ? c.csatOrig : c.csat}</div><div><div class="tl">CSAT${c.desc ? ' <span style="font-weight:400;color:var(--muted);font-size:12px">(não conta)</span>' : ''}</div><div class="ts">Avaliada em ${fmtD(c.avaliado)}</div></div></div>
+        <div class="chips"><div class="chp"><small>Cliente disse que resolveu</small>${c.resolvido === 'sim' ? '<b class="ok">Sim</b>' : c.resolvido === 'nao' ? '<b class="no">Não</b>' : '<b>—</b>'}</div><div class="chp"><small>(FCR) Resolvido no 1º contato</small>${fcrTagC(c)}</div></div>
+        ${c.comment ? `<div class="cmt"><small>Comentário do cliente</small>${esc(c.comment)}</div>` : '<div class="cmt vz">Sem comentário do cliente.</div>'}
+        <div id="dDesc"></div></div>
+      <div class="fcard"><div class="flb">Tempos</div>
+        <div class="tm"><div><b>${fmtSec(c.first)}</b><small>1ª resposta${c.longa ? ' · espera longa' : ''}</small></div><div><b>${fmtSec(c.dur)}</b><small>Atendimento</small></div><div><b>${c.gap == null ? '—' : fmtSec(c.gap)}</b><small>Entre respostas (média)${c.gap == null ? ': sem resposta a medir' : ''}</small></div></div>
+        ${c.pausas ? `<div style="font-size:11.5px;color:var(--muted);margin-top:8px">${c.pausas} pausa(s) de 12h ou mais descontada(s) do tempo de atendimento (estimado).</div>` : ''}</div>
       <div class="fcard"><div class="flb">Conversa</div>
-        ${kv('Atendente', esc(c.agent))}${kv('Canal', esc(c.canal || '—'))}${kv('Motivo', esc(c.motivo || 'sem classificação'))}${kv('Fila', esc(c.fila || 'sem fila identificada'))}
-        ${kv('Abertura', fmtD(c.date))}${kv('Encerramento', fmtD(c.fim))}</div>
+        ${kv('Atendente', esc(c.agent))}${kv('Canal · motivo', esc(c.canal || '—') + ' · ' + esc(c.motivo || 'sem classificação'))}${kv('Fila', esc(c.fila || 'sem fila identificada'))}${kv('Período', periodoConv(c))}</div>
       <div id="dMarks" class="dmarks hidden"></div>
       <div id="dNavSlot"></div>
     </div></div>`;
@@ -956,11 +976,11 @@ async function loadDescs() {
 function renderDesc(c) {
   const box = $('dDesc'); if (!box) return;
   const lid = isLid(me) && !simulando(), d = DESCS.get(c.id);
-  if (!lid) { box.innerHTML = c.desc ? '<div class="descbar on"><b>Nota do CSAT desconsiderada.</b> Esta avaliação não entra nas suas médias.</div>' : ''; return; }
-  const lock = '<span class="dlk">só liderança e administração</span>';
-  box.innerHTML = c.desc
-    ? `<div class="descbar on"><label><input type="checkbox" id="descChk" checked> <b>Nota do CSAT desconsiderada</b> ${lock}</label><div style="font-size:12.5px;margin-top:6px">Não entra nas médias, nos rankings nem na média do time. Marcada por <b>${esc(d ? pname(d.por) : 'alguém da liderança')}</b>${d ? ' em ' + fmtD(new Date(d.em)) : ''}.${d ? '<br>Motivo: ' + esc(d.motivo) : ''}<br>Desmarque a caixa para voltar a considerar a nota.</div><div class="dmsg" id="descMsg"></div></div>`
-    : `<div class="descbar"><label><input type="checkbox" id="descChk"> Desconsiderar a nota do CSAT desta conversa ${lock}</label><div id="descForm" class="hidden"><input type="text" id="descMot" maxlength="120" placeholder="Motivo (obrigatório), ex.: cliente avaliou o produto, não o atendimento"><div class="dbtns"><button class="btn" type="button" id="descOk">Desconsiderar nota</button><button class="btn ghost" type="button" id="descNo">Cancelar</button><span class="dmsg" id="descMsg"></span></div></div></div>`;
+  if (!lid) { box.innerHTML = c.desc ? '<div class="dav"><b>Nota do CSAT desconsiderada.</b> Esta avaliação não entra nas suas médias.</div>' : ''; return; }
+  if (c.desc) { box.innerHTML = `<div class="dav"><b>Nota desconsiderada.</b> Não entra nas médias, nos rankings nem na média do time.<br>Marcada por <b>${esc(d ? pname(d.por) : 'alguém da liderança')}</b>${d ? ' em ' + fmtD(new Date(d.em)) : ''}.${d ? '<br>Motivo: ' + esc(d.motivo) : ''}<br><a data-da="undo">Voltar a considerar a nota</a> <span class="dmsg" id="descMsg"></span></div>`; return; }
+  box.innerHTML = descAsk
+    ? `<div class="dfoot" style="display:block"><span>Só liderança e administração</span><div class="dpd"><input type="text" id="descMot" maxlength="120" placeholder="Motivo (obrigatório), ex.: cliente avaliou o produto, não o atendimento"><div class="dbtns"><button class="btn sm" type="button" data-da="ok">Desconsiderar nota</button><button class="btn ghost sm" type="button" data-da="no">Cancelar</button><span class="dmsg" id="descMsg"></span></div></div></div>`
+    : `<div class="dfoot"><span>Só liderança e administração</span><button class="btn ghost sm" type="button" data-da="ask">Desconsiderar nota</button></div>`;
 }
 async function descAplicar(c, ligar, motivo) {
   const say = t => { const m = $('descMsg'); if (m) m.textContent = t; };
@@ -979,16 +999,13 @@ async function descAplicar(c, ligar, motivo) {
   loadTeamWeekly();   // o banco recalcula a média do time ao marcar
   return true;
 }
-$('dBody').addEventListener('change', e => {
-  if (e.target.id !== 'descChk') return;
-  const c = DATA.find(x => x.id === drawerId); if (!c) return;
-  if (c.desc) { if (e.target.checked || !confirm('Voltar a considerar a nota deste CSAT nas médias?')) { e.target.checked = true; return; } descAplicar(c, false); }
-  else { $('descForm').classList.toggle('hidden', !e.target.checked); if (e.target.checked) $('descMot').focus(); }
-});
 $('dBody').addEventListener('click', async e => {
-  const b = e.target.closest('#descOk, #descNo'); if (!b) return;
+  const b = e.target.closest('[data-da]'); if (!b) return;
   const c = DATA.find(x => x.id === drawerId); if (!c) return;
-  if (b.id === 'descNo') { $('descChk').checked = false; $('descForm').classList.add('hidden'); return; }
+  const a = b.dataset.da;
+  if (a === 'ask') { descAsk = true; renderDesc(c); const m = $('descMot'); if (m) m.focus(); return; }
+  if (a === 'no') { descAsk = false; renderDesc(c); return; }
+  if (a === 'undo') { if (confirm('Voltar a considerar a nota deste CSAT nas médias?')) descAplicar(c, false); return; }
   const motivo = $('descMot').value.trim();
   if (motivo.length < 3) { $('descMsg').textContent = 'Escreva o motivo (pelo menos 3 letras).'; $('descMot').focus(); return; }
   b.disabled = true; await descAplicar(c, true, motivo); b.disabled = false;
@@ -2370,14 +2387,14 @@ function renderDrawerMarks(c) {
   box.classList.remove('hidden');
   const id = c.id, fav = isFav(id), tem = tagsOf(id).length, cat = catalogo(id);
   const af = document.activeElement, keepF = af && af.dataset && af.dataset.dm !== undefined && box.contains(af) ? [af.dataset.dm, af.dataset.g] : null;
-  box.innerHTML = `<div class="dmrow"><button type="button" class="btn ghost sm" data-mk="fav" aria-pressed="${fav}">${fav ? '★ Favorita' : '☆ Favoritar'}</button>${tagChips(id, true)}${tem ? '' : '<span class="note" style="margin:0">Sem tags ainda.</span>'}</div>
-    <div class="msel" id="dmSel"><label for="dmBtn">Tags desta conversa</label><button type="button" id="dmBtn" class="msbtn" aria-haspopup="true" aria-expanded="${dmOpen}">${tem ? `${tem} tag${tem > 1 ? 's' : ''} nesta conversa` : 'Selecionar tags'}</button>
+  box.innerHTML = `<div class="dmrow"><button type="button" class="btn ghost sm" data-mk="fav" aria-pressed="${fav}">${fav ? '★ Favorita' : '☆ Favoritar'}</button>${tagChips(id, true)}${tem ? '' : '<span class="note" style="margin:0">Sem tags ainda.</span>'}<button type="button" class="btn ghost sm" data-mk="tagopen" aria-expanded="${dmEdit}">＋ Adicionar tag</button></div>
+    <div class="dmedit${dmEdit ? '' : ' hidden'}" id="dmEdit"><div class="msel" id="dmSel"><label for="dmBtn">Tags desta conversa</label><button type="button" id="dmBtn" class="msbtn" aria-haspopup="true" aria-expanded="${dmOpen}">${tem ? `${tem} tag${tem > 1 ? 's' : ''} nesta conversa` : 'Selecionar tags'}</button>
       <div class="mspanel${dmOpen ? '' : ' hidden'}" id="dmPanel" role="group" aria-label="Tags">${cat.length ? cat.map(x => `<div class="msrow"><label><input type="checkbox" data-dm="${esc(x.t)}" data-g="${x.g ? 1 : 0}" ${x.aqui ? 'checked' : ''}><span>${esc(x.t)}</span>${x.g ? '<span class="msg-pill" title="Tag global: todos que veem a conversa enxergam">global</span>' : ''}<span class="tfn">${x.outras ? `em ${x.outras} ${x.aqui ? 'outra' : 'conversa'}${x.outras > 1 ? 's' : ''}` : x.aqui ? 'só aqui' : 'não usada'}</span></label>${x.aqui && !x.outras && x.meu ? `<button type="button" class="tfx" data-mk="del" data-tag="${esc(x.t)}" data-g="${x.g ? 1 : 0}" aria-label="Excluir a tag ${esc(x.t)}" title="Excluir: esta tag não é usada em nenhuma outra conversa">×</button>` : ''}${!x.aqui && !x.outras && x.salva ? `<button type="button" class="tfx" data-mk="delsalva" data-tag="${esc(x.t)}" data-g="${x.g ? 1 : 0}" aria-label="Excluir a tag ${esc(x.t)}" title="Excluir: esta tag não é usada em nenhuma conversa">×</button>` : ''}</div>`).join('') : '<div class="note" style="padding:8px">Ainda não há tags. Crie a primeira abaixo.</div>'}
         <div class="msfoot">Só dá para excluir (×) uma tag que não está em nenhuma outra conversa.</div></div></div>
     <form class="dmadd" id="dmForm"><input type="text" id="dmTag" maxlength="30" autocomplete="off" placeholder="Ou crie uma tag nova, por exemplo: boa prática" aria-label="Nome da nova tag">
       <label class="dmg"><input type="checkbox" id="dmGlobal" ${lastGlobal ? 'checked' : ''}> Tag global <span class="note" style="margin:0">(todos que veem a conversa enxergam)</span></label><button class="btn sm" type="submit">Criar e adicionar</button><button class="btn ghost sm" type="button" data-mk="criar">Só criar</button></form>
     <div class="alert" id="dmMsg" role="status"></div>
-    <p class="note" style="margin:8px 0 0">Verde = tag global. Sem cor = tag pessoal, só você vê. Até 10 tags de cada tipo por conversa.</p>`;
+    <p class="note" style="margin:8px 0 0">Verde = tag global. Sem cor = tag pessoal, só você vê. Até 10 tags de cada tipo por conversa.</p></div>`;
   if (keepF) { const el = [...box.querySelectorAll('[data-dm]')].find(x => x.dataset.dm === keepF[0] && x.dataset.g === keepF[1]); if (el) el.focus(); }
 }
 /* catálogo para o menu da conversa: cada tag (e seu tipo), se está aqui e em quantas OUTRAS conversas é usada */
@@ -2388,7 +2405,7 @@ function catalogo(id) {
   SALVAS.forEach(x => { const e = get(x.tag, x.global); if (me && (x.criado_por === me.id || (x.global && isLid(me)))) e.salva = true; });
   return [...m.values()].sort((a, b) => a.t.localeCompare(b.t, 'pt-BR') || (b.g - a.g));
 }
-let dmOpen = false;
+let dmOpen = false, dmEdit = false;   // dmEdit: área de criar e escolher tags aberta (começa fechada)
 async function addTag(id, texto, global) {
   const t = normTag(texto !== undefined ? texto : $('dmTag').value), g = global !== undefined ? global : $('dmGlobal').checked, say = (k, x) => msg($('dmMsg'), k, x);
   if (texto === undefined) lastGlobal = g;
@@ -2443,6 +2460,7 @@ $('dBody').addEventListener('click', e => {
   if (e.target.closest('#dmBtn')) { dmOpen = !dmOpen; $('dmPanel').classList.toggle('hidden', !dmOpen); $('dmBtn').setAttribute('aria-expanded', dmOpen); return; }
   const b = e.target.closest('#dMarks [data-mk]'); if (!b) return;
   if (b.dataset.mk === 'fav') toggleFav(drawerId);
+  else if (b.dataset.mk === 'tagopen') { dmEdit = !dmEdit; $('dmEdit').classList.toggle('hidden', !dmEdit); b.setAttribute('aria-expanded', dmEdit); if (dmEdit) { const t = $('dmTag'); if (t) t.focus(); } }
   else if (b.dataset.mk === 'criar') createTag(drawerId);
   else if (b.dataset.mk === 'delsalva') {
     const t = b.dataset.tag;
