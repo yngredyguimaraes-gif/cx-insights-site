@@ -2149,9 +2149,9 @@ function renderSemana() {
   ].join('');
 
   /* faixa dos dias */
-  const dias = [...Array(7).keys()].map(i => { const d = addDays(mon, i), g = semL.filter(c => sameDay(c.date, d)); return { d, n: g.length, v: g.length ? avg(g.map(c => c.csat)) : null }; });
+  const dias = [...Array(7).keys()].map(i => { const d = addDays(mon, i), g = semL.filter(c => sameDay(c.date, d)); return { d, n: g.length, tot: temposN(tSem.filter(t => sameDay(t.date, d))), v: g.length ? avg(g.map(c => c.csat)) : null }; });
   $('swDays').innerHTML = `<h3>Como foi cada dia</h3><div class="sub">${modoDia ? 'Clique em outro dia para trocar, ou em "Semana" para ver tudo junto' : 'Clique em um dia para ver só ele'}</div><div class="dstrip">` +
-    dias.map(x => `<button type="button" class="dbtn${modoDia && sameDay(x.d, dia) ? ' on' : ''}" data-day="${isoDay(x.d)}"><div class="dn">${DIAS[x.d.getDay()].slice(0, 3)}</div><div class="dd">${x.d.getDate()}</div><div class="dbar">${x.v == null ? '' : `<i style="height:${Math.max(4, x.v / 5 * 44)}px"></i>`}</div><div class="dc">${x.v == null ? '—' : x.v.toFixed(1)}</div><div class="dq">${x.n} conv.</div></button>`).join('') + '</div>';
+    dias.map(x => `<button type="button" class="dbtn${modoDia && sameDay(x.d, dia) ? ' on' : ''}" data-day="${isoDay(x.d)}"><div class="dn">${DIAS[x.d.getDay()].slice(0, 3)}</div><div class="dd">${x.d.getDate()}</div><div class="dbar">${x.v == null ? '' : `<i style="height:${Math.max(4, x.v / 5 * 44)}px"></i>`}</div><div class="dc">${x.v == null ? '—' : x.v.toFixed(1)}</div><div class="dq">${x.n} com CSAT</div><div class="dq">${x.tot.toLocaleString('pt-BR')} no total</div></button>`).join('') + '</div>';
 
   /* o que mais importa */
   const I = [], quem = equipe ? 'O CSAT do time' : agente ? `O CSAT de ${agente}` : 'Seu CSAT';
